@@ -9,9 +9,9 @@ from __future__ import annotations
 import argparse
 import os
 from pathlib import Path
-from typing import List
+from typing import Any, List
 from dotenv import load_dotenv
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 # Locate and load optional root .env file (container/platform env vars take precedence)
 BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
@@ -27,13 +27,20 @@ VALID_ENVIRONMENTS = frozenset({"development", "staging", "production", "test"})
 _FORBIDDEN_DEV_DB_PASSWORDS = ("clinicflow_secret", "changeme", "postgres123", "admin123")
 
 
-def _resolve_database_url() -> str:
-    raw_url = os.getenv("DATABASE_URL", "sqlite:///./clinicflow.db")
-    if raw_url.startswith("sqlite:///./"):
-        db_filename = raw_url.replace("sqlite:///./", "")
+def normalize_database_url(raw_url: str) -> str:
+    """Normalizes managed PostgreSQL `postgres://` URIs to SQLAlchemy-compatible `postgresql://`."""
+    cleaned = (raw_url or "").strip()
+    if cleaned.startswith("postgres://"):
+        cleaned = "postgresql://" + cleaned[len("postgres://") :]
+    if cleaned.startswith("sqlite:///./"):
+        db_filename = cleaned.replace("sqlite:///./", "")
         abs_db_path = (BACKEND_DIR / db_filename).as_posix()
         return f"sqlite:///{abs_db_path}"
-    return raw_url
+    return cleaned
+
+
+def _resolve_database_url() -> str:
+    return normalize_database_url(os.getenv("DATABASE_URL", "sqlite:///./clinicflow.db"))
 
 
 class Settings(BaseModel):
@@ -62,24 +69,30 @@ class Settings(BaseModel):
         default=int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "7"))
     )
 
-    # Cookie Configuration (Zero LocalStorage Rule & SameSite=Strict)
+    # Cookie Configuration (Zero LocalStorage Rule, Host-Only & SameSite=Strict)
     COOKIE_SECURE: bool = Field(default=os.getenv("COOKIE_SECURE", "false").lower() == "true")
     COOKIE_SAMESITE: str = Field(default=os.getenv("COOKIE_SAMESITE", "strict"))
-    COOKIE_DOMAIN: str = Field(default=os.getenv("COOKIE_DOMAIN", "localhost"))
+    COOKIE_DOMAIN: str = Field(default=os.getenv("COOKIE_DOMAIN", ""))
 
     # Networking & CORS
     BACKEND_HOST: str = Field(default=os.getenv("BACKEND_HOST", "127.0.0.1"))
     BACKEND_PORT: int = Field(default=int(os.getenv("BACKEND_PORT", "8000")))
     CORS_ORIGINS: List[str] = Field(
         default=[
-            origin.strip()
+            origin.strip().rstrip("/")
             for origin in os.getenv(
                 "CORS_ORIGINS",
                 "http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173",
             ).split(",")
-            if origin.strip()
+            if origin.strip().rstrip("/")
         ]
     )
+
+    @field_validator("CORS_ORIGINS", mode="before")
+    @classmethod
+    def _normalize_cors_origins(cls, value: Any) -> List[str]:
+        items = value.split(",") if isinstance(value, str) else list(value or [])
+        return [str(origin).strip().rstrip("/") for origin in items if str(origin).strip().rstrip("/")]
 
     # Optional External Monitoring & Backups (never hardcoded)
     SENTRY_DSN: str = Field(default=os.getenv("SENTRY_DSN", ""))
@@ -124,6 +137,9 @@ def validate_settings(cfg: Settings) -> List[str]:
             errors.append("COOKIE_SECURE must be true (HTTPS enforced) in staging/production.")
         if cfg.COOKIE_SAMESITE.lower() != "strict":
             errors.append("COOKIE_SAMESITE must be 'strict' in staging/production.")
+        cookie_domain = (cfg.COOKIE_DOMAIN or "").strip().lower()
+        if cookie_domain and ("://" in cookie_domain or "/" in cookie_domain or ":" in cookie_domain):
+            errors.append("COOKIE_DOMAIN must be a hostname without protocol, port, or path (leave empty for host-only cookies).")
         if cfg.ACCESS_TOKEN_EXPIRE_MINUTES > 15:
             errors.append("ACCESS_TOKEN_EXPIRE_MINUTES must not exceed 15 minutes per security policy.")
         if cfg.DATABASE_URL.startswith("sqlite"):

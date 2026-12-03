@@ -64,8 +64,11 @@ router = APIRouter(prefix="/auth", tags=["Authentication & Access Control"])
 
 
 def _set_auth_cookies(response: Response, access_token: str, refresh_token: str, csrf_token: str) -> None:
-    """Sets secure HttpOnly and CSRF cookies per Rule 2.1."""
-    # Access token cookie (short-lived: 15 mins)
+    """
+    Sets strictly host-only HttpOnly session cookies and double-submit CSRF cookie per Rule 2.1.
+    Never emits a parent Domain attribute so all cookies stay bound to the serving origin.
+    """
+    # Access token cookie (short-lived: 15 mins, host-only)
     response.set_cookie(
         key="access_token",
         value=access_token,
@@ -75,7 +78,7 @@ def _set_auth_cookies(response: Response, access_token: str, refresh_token: str,
         max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         path="/",
     )
-    # Refresh token cookie (7 days)
+    # Refresh token cookie (7 days, host-only scoped to auth routes)
     response.set_cookie(
         key="refresh_token",
         value=refresh_token,
@@ -85,7 +88,7 @@ def _set_auth_cookies(response: Response, access_token: str, refresh_token: str,
         max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400,
         path="/api/v1/auth",
     )
-    # CSRF cookie (readable by JS to include in X-CSRF-Token header)
+    # CSRF cookie (readable by JS on same origin to send in X-CSRF-Token header)
     response.set_cookie(
         key="csrf_token",
         value=csrf_token,
@@ -98,10 +101,28 @@ def _set_auth_cookies(response: Response, access_token: str, refresh_token: str,
 
 
 def _clear_auth_cookies(response: Response) -> None:
-    """Clears authentication cookies."""
-    response.delete_cookie(key="access_token", path="/")
-    response.delete_cookie(key="refresh_token", path="/api/v1/auth")
-    response.delete_cookie(key="csrf_token", path="/")
+    """Clears host-only authentication and CSRF cookies with matching attributes."""
+    response.delete_cookie(
+        key="access_token",
+        path="/",
+        secure=settings.COOKIE_SECURE,
+        httponly=True,
+        samesite=settings.COOKIE_SAMESITE,
+    )
+    response.delete_cookie(
+        key="refresh_token",
+        path="/api/v1/auth",
+        secure=settings.COOKIE_SECURE,
+        httponly=True,
+        samesite=settings.COOKIE_SAMESITE,
+    )
+    response.delete_cookie(
+        key="csrf_token",
+        path="/",
+        secure=settings.COOKIE_SECURE,
+        httponly=False,
+        samesite=settings.COOKIE_SAMESITE,
+    )
 
 
 def _persist_refresh_token(db: Session, user: User, raw_refresh_token: str) -> Optional[str]:

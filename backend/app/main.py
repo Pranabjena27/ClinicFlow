@@ -36,8 +36,9 @@ async def lifespan(app: FastAPI):
     )
     # Capture FastAPI main event loop for threadpool -> WebSocket broadcasts
     ws_manager.set_event_loop(asyncio.get_running_loop())
-    # Initialize database tables and pre-warm ORM mappers, session pool & JWT crypto before traffic arrives
-    Base.metadata.create_all(bind=engine)
+    # Initialize database tables in non-production environments; production schema is Alembic-only
+    if settings.ENVIRONMENT.lower().strip() != "production":
+        Base.metadata.create_all(bind=engine)
     configure_mappers()
     from zoneinfo import ZoneInfo
     from app.core.security import create_access_token, decode_token
@@ -64,15 +65,6 @@ app = FastAPI(
     redoc_url=None if _is_prod else "/redoc",
     openapi_url=None if _is_prod else "/openapi.json",
     lifespan=lifespan,
-)
-
-# CORS Configuration (explicit methods and headers)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.CORS_ORIGINS,
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "Authorization", "X-CSRF-Token", "X-Requested-With"],
 )
 
 
@@ -107,6 +99,28 @@ class SecurityHeadersAndCSRFMiddleware:
         response_status = 500
 
         if method in ("POST", "PUT", "PATCH", "DELETE") and path not in _CSRF_EXEMPT_PATHS:
+            origin_hdr = raw_headers.get(b"origin", b"").decode("latin-1").strip().rstrip("/")
+            if origin_hdr and settings.ENVIRONMENT.lower() in ("staging", "production"):
+                allowed_origins = {o.strip().rstrip("/") for o in settings.CORS_ORIGINS}
+                if origin_hdr not in allowed_origins:
+                    response_status = status.HTTP_403_FORBIDDEN
+                    res = JSONResponse(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        headers={"X-Request-ID": request_id},
+                        content=UnifiedResponse(
+                            success=False,
+                            message="Request origin is not authorized.",
+                            error=ErrorResponse(
+                                code="FORBIDDEN",
+                                message="Request origin is not authorized.",
+                                details=[],
+                            ),
+                            meta=ResponseMeta(request_id=request_id),
+                        ).model_dump(mode="json"),
+                    )
+                    await res(scope, receive, send)
+                    return
+
             cookie_hdr = raw_headers.get(b"cookie", b"").decode("latin-1")
             if cookie_hdr:
                 parsed_cookie = SimpleCookie()
@@ -169,6 +183,16 @@ class SecurityHeadersAndCSRFMiddleware:
 
 
 app.add_middleware(SecurityHeadersAndCSRFMiddleware)
+
+# Outer CORS wrapper so even CSRF/Origin 403 and exception responses return credentialed CORS headers
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization", "X-CSRF-Token", "X-Requested-With", "X-Request-ID"],
+    expose_headers=["X-Request-ID"],
+)
 
 # Exception Handlers
 @app.exception_handler(ClinicFlowException)

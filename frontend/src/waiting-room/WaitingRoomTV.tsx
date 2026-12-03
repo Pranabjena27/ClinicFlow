@@ -23,6 +23,7 @@ import {
   TVDisplayDoctorQueue,
   createQueueWebSocket,
   QueueWebSocketFrame,
+  QueueWebSocketHandle,
 } from '../services/queueApi';
 import {
   getLiveTVSnapshot,
@@ -132,7 +133,7 @@ export const WaitingRoomTV: React.FC<WaitingRoomTVProps> = ({ initialScreenCode 
   const containerRef = useRef<HTMLDivElement>(null);
   const lastAnnouncedTokenRef = useRef<string | null>(null);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const wsRef = useRef<WebSocket | null>(null);
+  const wsRef = useRef<QueueWebSocketHandle | null>(null);
 
   const labels = TV_LABELS[selectedLanguage];
 
@@ -391,9 +392,7 @@ export const WaitingRoomTV: React.FC<WaitingRoomTVProps> = ({ initialScreenCode 
       if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
-      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-        wsRef.current.close();
-      }
+      wsRef.current?.close();
     };
   }, [isAuthorizedDisplay, currentUser?.clinic_id, selectedScreenCode, fetchSnapshot, announceToken]);
 

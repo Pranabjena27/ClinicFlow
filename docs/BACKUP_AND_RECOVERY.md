@@ -86,3 +86,54 @@ python backend/scripts/backup_restore.py restore \
 ```
 
 **Automated Recovery Evidence:** [test_backup_recovery.py](../backend/tests/test_backup_recovery.py) proves tamper rejection (modified `.db` bytes or wrong HMAC key fail before restore), overwrite safety blocking, full recovery from simulated storage corruption, and intact post-restore prescription HMAC signatures, consultation flags, foreign keys, and audit logs (`2/2` tests passing).
+
+---
+
+## 5. Free-Tier & External Managed PostgreSQL Backup & Restore (Render)
+
+> [!CAUTION]
+> - **Render Free PostgreSQL 30-Day Expiration:** Free Render PostgreSQL databases **expire and are permanently deleted 30 days after creation** (with a 14-day grace period to upgrade), enforce a **1 GB** storage cap, and have **no automated backups**. **Do not store real clinic PHI on Free PostgreSQL.**
+> - **Owner CSV/JSON Exports Are Not Database Backups:** The Owner Dashboard **`Export CSV`** / **`Export JSON`** feature exports **zero-PHI operational summary counts** only; it never exports patient records, EMR consultations, or prescriptions.
+
+### Manual Encrypted `pg_dump` Backup (External / Render PostgreSQL)
+Run from an operator workstation or CI vault with PostgreSQL 15+ client tools installed (`External Database URL` copied from Render Dashboard, TLS required):
+
+```bash
+# 1. Dump consistent MVCC snapshot (with SSL), encrypt with AES-256-CBC, and generate SHA-256
+pg_dump "postgresql://<user>:<password>@<render-host>:5432/<db>?sslmode=require" \
+  --format=custom --no-owner --no-privileges \
+  --file="clinicflow_$(date -u +%Y%m%dT%H%M%SZ).dump"
+
+openssl enc -aes-256-cbc -pbkdf2 -iter 100000 -salt \
+  -in "clinicflow_<ts>.dump" \
+  -out "clinicflow_<ts>.dump.enc" \
+  -pass env:BACKUP_ENCRYPTION_PASSPHRASE
+
+sha256sum "clinicflow_<ts>.dump.enc" > "clinicflow_<ts>.dump.enc.sha256"
+rm -f "clinicflow_<ts>.dump"   # Never leave unencrypted dump on local disk
+```
+
+### Restore Procedure (`pg_restore`) Into a New/Upgraded PostgreSQL Database
+
+```bash
+# 1. Verify archive integrity before touching target database
+sha256sum -c "clinicflow_<ts>.dump.enc.sha256"
+
+# 2. Decrypt to temporary file and validate archive table-of-contents
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 \
+  -in "clinicflow_<ts>.dump.enc" \
+  -out "/tmp/clinicflow_restore.dump" \
+  -pass env:BACKUP_ENCRYPTION_PASSPHRASE
+
+pg_restore --list "/tmp/clinicflow_restore.dump" > /dev/null
+
+# 3. Restore atomically inside a single transaction into the target PostgreSQL DB
+pg_restore --dbname="postgresql://<user>:<password>@<new-host>:5432/<new-db>?sslmode=require" \
+  --single-transaction --clean --if-exists --no-owner --no-privileges \
+  "/tmp/clinicflow_restore.dump"
+
+rm -f "/tmp/clinicflow_restore.dump"
+
+# 4. Run forward-only schema check and verify backend health
+cd backend && python -m alembic current && python -m alembic upgrade head
+```

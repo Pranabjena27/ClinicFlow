@@ -243,3 +243,15 @@ class PatientLiveQueueItem(BaseModel):
     is_queue_paused: bool = False
     paused_reason: Optional[str] = None
     sequence_date: date
+
+
+class WebSocketTicketRequest(BaseModel):
+    """Request schema to obtain a short-lived single-use WebSocket ticket."""
+    clinic_id: Optional[str] = Field(default=None, max_length=64)
+    channel: str = Field(default="tv", pattern="^(tv|doctor|reception|patient|all)$")
+
+
+class WebSocketTicketResponse(BaseModel):
+    """Opaque single-use WebSocket upgrade ticket response (never contains JWTs)."""
+    ticket: str
+    expires_in_seconds: int

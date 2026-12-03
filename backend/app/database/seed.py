@@ -62,6 +62,11 @@ from app.models import (
 
 def seed_database(db: Session) -> None:
     """Populates the database with realistic synthetic test fixtures."""
+    if settings.ENVIRONMENT.lower().strip() in ("staging", "production"):
+        raise RuntimeError(
+            f"Synthetic seed_database() is prohibited when ENVIRONMENT='{settings.ENVIRONMENT}'."
+        )
+
     now_utc = datetime.now(timezone.utc)
     today = now_utc.date()
 

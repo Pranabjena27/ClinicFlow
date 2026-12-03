@@ -33,6 +33,7 @@ import {
   resumeQueue,
   DoctorQueueSnapshot,
   QueueTokenResponse,
+  QueueWebSocketHandle,
   createQueueWebSocket,
 } from '../services/queueApi';
 import {
@@ -188,7 +189,7 @@ export const DoctorQueueConsole: React.FC<DoctorQueueConsoleProps> = ({
     const clinicId = clinicIdRef.current;
     if (!activeDoctorId || !clinicId) return;
 
-    let ws: WebSocket | null = null;
+    let ws: QueueWebSocketHandle | null = null;
     try {
       ws = createQueueWebSocket(clinicId, 'doctor', (msg) => {
         if (msg.event && (msg.data?.doctor_id === activeDoctorId || !msg.data?.doctor_id)) {
@@ -205,9 +206,7 @@ export const DoctorQueueConsole: React.FC<DoctorQueueConsoleProps> = ({
 
     return () => {
       clearInterval(interval);
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.close();
-      }
+      ws?.close();
     };
   }, [activeDoctorId, currentUser?.clinic_id, loadQueueAndProfile]);
 

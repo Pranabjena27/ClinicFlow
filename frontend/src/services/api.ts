@@ -1,15 +1,46 @@
-import axios from 'axios';
+import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+
+export const API_TIMEOUT_MS = 90000; // 90s allows Render Free (~50-60s cold start) within Vercel 120s rewrite ceiling
+
+export function getApiBaseUrl(): string {
+  const raw = (import.meta.env.VITE_API_URL || '').trim();
+  return raw.replace(/\/+$/, '');
+}
+
+export function getWsBaseUrl(): string {
+  const rawWs = (import.meta.env.VITE_WS_URL || '').trim().replace(/\/+$/, '');
+  if (rawWs) {
+    return rawWs;
+  }
+  return getApiBaseUrl();
+}
+
+export function buildWebSocketUrl(pathAndQuery: string): string {
+  const cleanPath = pathAndQuery.startsWith('/') ? pathAndQuery : `/${pathAndQuery}`;
+  const wsBase = getWsBaseUrl();
+  if (wsBase && /^(https?|wss?):\/\//i.test(wsBase)) {
+    const parsed = new URL(wsBase);
+    let wsProtocol = 'ws:';
+    if (parsed.protocol === 'https:' || parsed.protocol === 'wss:') {
+      wsProtocol = 'wss:';
+    }
+    return `${wsProtocol}//${parsed.host}${cleanPath}`;
+  }
+  const fallbackProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${fallbackProtocol}//${window.location.host}${cleanPath}`;
+}
 
 export const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '',
-  withCredentials: true, // Required for HttpOnly Secure Cookie auth
+  baseURL: getApiBaseUrl(),
+  timeout: API_TIMEOUT_MS,
+  withCredentials: true, // Required for host-only HttpOnly Secure Cookie auth
   headers: {
     'Content-Type': 'application/json',
     'X-Requested-With': 'XMLHttpRequest',
   },
 });
 
-function getCookieValue(name: string): string | null {
+export function getCookieValue(name: string): string | null {
   const cookies = document.cookie ? document.cookie.split('; ') : [];
   for (const cookie of cookies) {
     const idx = cookie.indexOf('=');
@@ -33,6 +64,55 @@ apiClient.interceptors.request.use((config) => {
   }
   return config;
 });
+
+interface RetriableRequestConfig extends InternalAxiosRequestConfig {
+  _retry?: boolean;
+}
+
+const AUTH_NO_REFRESH_PATHS = [
+  '/api/v1/auth/login',
+  '/api/v1/auth/refresh',
+  '/api/v1/auth/logout',
+  '/api/v1/auth/register-patient',
+];
+
+let activeRefreshPromise: Promise<boolean> | null = null;
+
+export function resetAuthRefreshStateForTests(): void {
+  activeRefreshPromise = null;
+}
+
+export async function refreshSessionOnce(): Promise<boolean> {
+  if (!activeRefreshPromise) {
+    activeRefreshPromise = apiClient
+      .post('/api/v1/auth/refresh', {})
+      .then(() => true)
+      .catch(() => false)
+      .finally(() => {
+        activeRefreshPromise = null;
+      });
+  }
+  return activeRefreshPromise;
+}
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error: AxiosError) => {
+    const originalConfig = error.config as RetriableRequestConfig | undefined;
+    const status = error.response?.status;
+    const requestUrl = originalConfig?.url || '';
+    const skipRefresh = AUTH_NO_REFRESH_PATHS.some((path) => requestUrl.includes(path));
+
+    if (status === 401 && originalConfig && !originalConfig._retry && !skipRefresh) {
+      originalConfig._retry = true;
+      const refreshed = await refreshSessionOnce();
+      if (refreshed) {
+        return apiClient.request(originalConfig);
+      }
+    }
+    return Promise.reject(error);
+  }
+);
 
 export interface ApiResponse<T> {
   success: boolean;

@@ -1,0 +1,72 @@
+# ClinicFlow — Free-Tier Render Blueprint Configuration (Backend API + Render Free PostgreSQL)
+#
+# CRITICAL FREE-TIER WARNINGS:
+# 1. Render Free PostgreSQL expires and is PERMANENTLY DELETED 30 days after creation (14-day grace window to upgrade).
+#    It includes NO automated backups, max 1 GB storage, and max 100 connections.
+#    NEVER store real patient data/PHI on Free PostgreSQL. Export encrypted pg_dump backups regularly.
+# 2. Render Free Web Service spins down after 15 minutes of inactivity (~50-60s cold start, 512 MB RAM, 0.1 CPU).
+# 3. Single worker (`--workers 1`) is REQUIRED because WebSocket connections, single-use WS tickets, and rate limiters
+#    live in process memory.
+# 4. All `sync: false` environment variables must be populated in the Render Dashboard (never commit secrets).
+
+databases:
+  - name: clinicflow-db
+    databaseName: clinicflow_prod
+    user: clinicflow_prod_svc
+    plan: free
+
+services:
+  - type: web
+    name: clinicflow-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m app.core.config --validate && python -m alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*' --workers 1
+    healthCheckPath: /api/v1/health
+    autoDeploy: false
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: LOG_LEVEL
+        value: INFO
+      - key: CLINIC_TIMEZONE
+        value: Asia/Kolkata
+      - key: APP_TITLE
+        value: ClinicFlow API
+      - key: APP_VERSION
+        value: 1.0.0
+      - key: ALGORITHM
+        value: HS256
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "15"
+      - key: REFRESH_TOKEN_EXPIRE_DAYS
+        value: "7"
+      - key: DB_POOL_SIZE
+        value: "5"
+      - key: DB_MAX_OVERFLOW
+        value: "5"
+      - key: DB_ECHO
+        value: "false"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: COOKIE_SAMESITE
+        value: strict
+      - key: COOKIE_DOMAIN
+        value: ""
+      - key: DATABASE_URL
+        fromDatabase:
+          name: clinicflow-db
+          property: connectionString
+      - key: SECRET_KEY
+        sync: false
+      - key: BACKUP_HMAC_KEY
+        sync: false
+      - key: CLINIC_NAME
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: SENTRY_DSN
+        sync: false

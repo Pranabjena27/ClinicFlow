@@ -23,7 +23,7 @@ import {
   AppointmentSummaryData,
 } from '../services/appointmentApi';
 import { fetchDoctors, DoctorSummary } from '../services/doctorApi';
-import { createQueueWebSocket } from '../services/queueApi';
+import { createQueueWebSocket, QueueWebSocketHandle } from '../services/queueApi';
 
 interface TodayPatientListProps {
   clinicId?: string;
@@ -102,7 +102,7 @@ export const TodayPatientList: React.FC<TodayPatientListProps> = ({ clinicId, on
 
   // 3. Real-Time WebSocket Updates & 15s Polling
   useEffect(() => {
-    let ws: WebSocket | null = null;
+    let ws: QueueWebSocketHandle | null = null;
     try {
       ws = createQueueWebSocket(clinicId || 'default', 'reception', (event) => {
         if (event.event && event.event !== 'QUEUE_SNAPSHOT') {
@@ -117,9 +117,7 @@ export const TodayPatientList: React.FC<TodayPatientListProps> = ({ clinicId, on
 
     return () => {
       clearInterval(interval);
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.close();
-      }
+      ws?.close();
     };
   }, [clinicId, fetchData]);
 

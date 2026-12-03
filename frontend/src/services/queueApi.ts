@@ -3,7 +3,7 @@
  * Strictly aligned with backend `/api/v1/queues` routes and `UnifiedResponse<T>` envelope.
  */
 
-import { apiClient, ApiResponse } from './api';
+import { apiClient, ApiResponse, buildWebSocketUrl } from './api';
 
 export type TokenStatus =
   | 'RESERVED'
@@ -391,8 +391,34 @@ export async function getMyQueueStatus(): Promise<PatientLiveQueueItem[]> {
   return unwrap(response.data, 'Failed to fetch live queue status');
 }
 
+export interface QueueWebSocketHandle {
+  readonly readyState: number;
+  close(): void;
+}
+
+export interface WebSocketTicketData {
+  ticket: string;
+  expires_in_seconds: number;
+}
+
 /**
- * WebSocket connection helper with automatic snapshot retrieval on connect/reconnect
+ * Obtains a short-lived single-use opaque WebSocket handshake ticket over authenticated HTTP.
+ * Never embeds JWT access tokens in WebSocket URLs.
+ */
+export async function issueWebSocketTicket(
+  clinicId: string,
+  channel: 'tv' | 'doctor' | 'reception' | 'patient' | 'all'
+): Promise<string> {
+  const response = await apiClient.post<ApiResponse<WebSocketTicketData>>('/api/v1/queues/ws-ticket', {
+    clinic_id: clinicId && clinicId !== 'default' ? clinicId : undefined,
+    channel,
+  });
+  return unwrap(response.data, 'Failed to issue WebSocket ticket').ticket;
+}
+
+/**
+ * WebSocket connection helper using short-lived single-use tickets, automatic snapshot
+ * recovery on connect/reconnect, and backoff reconnect for non-intentional drops.
  */
 export function createQueueWebSocket(
   clinicId: string,
@@ -401,44 +427,116 @@ export function createQueueWebSocket(
   onOpen?: () => void,
   onClose?: () => void,
   screenCode?: string
-): WebSocket {
-  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const host = window.location.host;
-  const params = new URLSearchParams();
-  if (clinicId && clinicId !== 'default') params.set('clinic_id', clinicId);
-  params.set('channel', channel);
-  if (screenCode) params.set('screen_code', screenCode);
-  const wsUrl = `${protocol}//${host}/api/v1/ws/queue?${params.toString()}`;
+): QueueWebSocketHandle {
+  let activeSocket: WebSocket | null = null;
+  let heartbeatInterval: ReturnType<typeof setInterval> | null = null;
+  let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  let closedByCaller = false;
+  let reconnectAttempts = 0;
 
-  const ws = new WebSocket(wsUrl);
-
-  ws.onopen = () => {
-    if (onOpen) onOpen();
-    const heartbeatInterval = setInterval(() => {
-      if (ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type: 'PING' }));
-      } else {
-        clearInterval(heartbeatInterval);
-      }
-    }, 30000);
-  };
-
-  ws.onmessage = (event) => {
-    try {
-      const data = JSON.parse(event.data) as QueueWebSocketFrame;
-      if (data.type === 'PING' && ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type: 'PONG' }));
-        return;
-      }
-      onMessage(data);
-    } catch (err) {
-      console.warn('Failed to parse WebSocket message frame:', err);
+  const clearTimers = () => {
+    if (heartbeatInterval) {
+      clearInterval(heartbeatInterval);
+      heartbeatInterval = null;
+    }
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
     }
   };
 
-  ws.onclose = () => {
-    if (onClose) onClose();
+  const scheduleInternalReconnect = () => {
+    if (closedByCaller || onClose) return;
+    reconnectAttempts += 1;
+    const delayMs = Math.min(15000, 1000 * Math.pow(2, Math.min(reconnectAttempts - 1, 4)));
+    reconnectTimer = setTimeout(() => {
+      void connectWithFreshTicket();
+    }, delayMs);
   };
 
-  return ws;
+  const connectWithFreshTicket = async () => {
+    if (closedByCaller) return;
+    let ticket: string | null = null;
+    try {
+      ticket = await issueWebSocketTicket(clinicId, channel);
+    } catch {
+      if (closedByCaller) return;
+      if (onClose) {
+        onClose();
+      } else {
+        scheduleInternalReconnect();
+      }
+      return;
+    }
+
+    if (closedByCaller) return;
+
+    const params = new URLSearchParams();
+    if (clinicId && clinicId !== 'default') params.set('clinic_id', clinicId);
+    params.set('channel', channel);
+    if (screenCode) params.set('screen_code', screenCode);
+    if (ticket) params.set('ticket', ticket);
+    const wsUrl = buildWebSocketUrl(`/api/v1/ws/queue?${params.toString()}`);
+
+    const ws = new WebSocket(wsUrl);
+    activeSocket = ws;
+
+    ws.onopen = () => {
+      if (closedByCaller) {
+        ws.close();
+        return;
+      }
+      reconnectAttempts = 0;
+      if (onOpen) onOpen();
+      heartbeatInterval = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: 'PING' }));
+        } else if (heartbeatInterval) {
+          clearInterval(heartbeatInterval);
+          heartbeatInterval = null;
+        }
+      }, 30000);
+    };
+
+    ws.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data) as QueueWebSocketFrame;
+        if (data.type === 'PING' && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: 'PONG' }));
+          return;
+        }
+        onMessage(data);
+      } catch (err) {
+        console.warn('Failed to parse WebSocket message frame:', err);
+      }
+    };
+
+    ws.onclose = () => {
+      if (heartbeatInterval) {
+        clearInterval(heartbeatInterval);
+        heartbeatInterval = null;
+      }
+      if (closedByCaller) return;
+      if (onClose) {
+        onClose();
+      } else {
+        scheduleInternalReconnect();
+      }
+    };
+  };
+
+  void connectWithFreshTicket();
+
+  return {
+    get readyState(): number {
+      return activeSocket ? activeSocket.readyState : 0;
+    },
+    close(): void {
+      closedByCaller = true;
+      clearTimers();
+      if (activeSocket && (activeSocket.readyState === 0 || activeSocket.readyState === 1)) {
+        activeSocket.close();
+      }
+    },
+  };
 }

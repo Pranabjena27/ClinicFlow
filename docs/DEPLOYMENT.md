@@ -208,3 +208,50 @@ If post-deployment health checks, error rates, or functional smoke checks fail:
    ```
 4. **Full Database Point-in-Time Restore (If Data Corruption Occurred):**
    - Restore the pre-deployment encrypted backup created in Section 5.2 using `postgres_restore.sh --confirm-restore` (Section 5.3), then restart `backend` on the prior release tag and confirm `https://<domain>/api/v1/health` returns `200 OK`.
+
+---
+
+## 8. Free-Tier Deployment: Vercel Hobby + Render Free + Render Free PostgreSQL
+
+When deploying with **no custom domain** on `https://clinicflow.vercel.app` (**Vercel Hobby**) + `https://clinicflow-api.onrender.com` (**Render Free Web Service**) + **Render Free PostgreSQL**:
+
+### 8.1 Platform Files Provided
+- **`frontend/vercel.json`**: Proxies `/api/:path*` and `/health` same-origin to `https://clinicflow-api.onrender.com` (120s Vercel edge rewrite limit), configures SPA fallback rewrite `/(.*) -> /index.html`, `/sw.js` `Cache-Control: no-store`, `/assets/*` immutable caching, and security headers. Set Vercel **Root Directory** to `frontend`. *(Update destination URL in `frontend/vercel.json` if your Render service name differs.)*
+- **`render.yaml`**: Render Blueprint (`plan: free`) defining `clinicflow-db` (Free PostgreSQL) and `clinicflow-api` (`rootDir: backend`, `healthCheckPath: /api/v1/health`, `DB_POOL_SIZE=5`, `DB_MAX_OVERFLOW=5`, single Uvicorn worker `--workers 1` for in-memory WebSocket/ticket/rate-limit state, and forward-only `alembic upgrade head`).
+- **`backend/.python-version`**: Pins Python `3.11.11` for deterministic Render native Python builds.
+
+### 8.2 Free-Domain Cookie, CSRF & WebSocket Ticket Architecture
+- **Host-Only Cookies (No `COOKIE_DOMAIN`):** All HTTP `/api/*` and `/health` calls travel through Vercel's same-origin proxy (`VITE_API_URL` stays empty `""`). Cookies (`access_token`, `refresh_token`, `csrf_token`) are strictly **host-only** (`Domain=` omitted), `Secure=true`, `SameSite=Strict`, and `HttpOnly` on auth tokens.
+- **CSRF Preservation:** `csrf_token` sits same-origin on `https://clinicflow.vercel.app`, so React reads `document.cookie` and sends `X-CSRF-Token`, while `CORSMiddleware` wraps `SecurityHeadersAndCSRFMiddleware` so CSRF/Origin `403` errors still include CORS headers for exact `CORS_ORIGINS=https://clinicflow.vercel.app`.
+- **Single-Use WebSocket Tickets:** Because Vercel rewrites do not proxy persistent WebSockets, `createQueueWebSocket()` obtains a 30-second, single-use **opaque random ticket** via `POST /api/v1/queues/ws-ticket` (cookie + CSRF authenticated) and opens `wss://clinicflow-api.onrender.com/api/v1/ws/queue?ticket=...` directly (**never passing JWT `access_token` in URLs**). `queue_websocket_endpoint` validates `Origin` against `CORS_ORIGINS`, atomically consumes the ticket once, and re-verifies the active DB user & role permissions.
+- **Sleep / Cold-Start Recovery & Reconnect:** Frontend Axios uses a `90000 ms` timeout (covering Render's ~50–60s cold start inside Vercel's 120s rewrite ceiling), automatically runs single-flight `401` token refresh (`POST /api/v1/auth/refresh` backed by PostgreSQL `refresh_tokens`), and reconnects WebSockets with fresh tickets after a Render restart.
+- **Vercel Multi-`Set-Cookie` Proxy Caveat:** Verify in browser DevTools on first live Vercel deploy that `/api/v1/auth/login` delivers all 3 `Set-Cookie` headers cleanly through `vercel.json` external rewrites; if Vercel edge collapses multiple `Set-Cookie` headers, add a thin Vercel Serverless Function proxy for `/api/v1/auth/*` using `headers.getSetCookie()`.
+
+### 8.3 Environment Variables Checklist (Names Only)
+
+**Render (`clinicflow-api` — configure secrets in Render Dashboard):**
+- `ENVIRONMENT=production`, `DEBUG=false`, `LOG_LEVEL=INFO`, `CLINIC_TIMEZONE=Asia/Kolkata`
+- `CLINIC_NAME` (synthetic/demo clinic display name for free-tier testing)
+- `DATABASE_URL` (injected from Render PostgreSQL; `postgres://` normalized to `postgresql://` automatically)
+- `SECRET_KEY` (64-hex random string via `openssl rand -hex 32`)
+- `BACKUP_HMAC_KEY` (64-hex random string)
+- `COOKIE_SECURE=true`, `COOKIE_SAMESITE=strict`, `COOKIE_DOMAIN=` (empty string for host-only cookies)
+- `CORS_ORIGINS=https://clinicflow.vercel.app` (exact origin, never `*`)
+- `ACCESS_TOKEN_EXPIRE_MINUTES=15`, `REFRESH_TOKEN_EXPIRE_DAYS=7`, `DB_POOL_SIZE=5`, `DB_MAX_OVERFLOW=5`, `DB_ECHO=false`
+- Optional: `SENTRY_DSN`, `SMS_*`, `EMAIL_*`/`SMTP_*`, `WHATSAPP_*`
+
+**Vercel (`frontend` Project — Root Directory `frontend`):**
+- `VITE_API_URL=` (leave empty `""` so REST calls use `frontend/vercel.json` same-origin rewrites)
+- `VITE_WS_URL=https://clinicflow-api.onrender.com` (exact Render backend HTTPS origin for `wss://` WebSocket connections)
+
+### 8.4 Migration, Build & Backup Commands & Free-Tier Warnings
+- **Vercel Build Command:** `npm run build` (Output Directory: `dist`, Root Directory: `frontend`)
+- **Render Build Command:** `pip install -r requirements.txt` (Root Directory: `backend`)
+- **Render Start & Forward-Only Migration Command:** `python -m app.core.config --validate && python -m alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*' --workers 1`
+- **First-Owner Provisioning (via Render Shell once after migration):** Run `python scripts/provision_owner.py ...` with `OWNER_INITIAL_PASSWORD` (no public default admin; **never seed or store real patient PHI on Free PostgreSQL**).
+
+> [!WARNING]
+> **Render Free Tier Limits & Database Expiration:**
+> 1. **30-Day Database Deletion:** Render Free PostgreSQL expires and is **permanently deleted 30 days after creation** (14-day grace period to upgrade), enforces a **1 GB** storage limit and **100** connection limit, and has **no automated backups**.
+> 2. **15-Minute Service Sleep:** Render Free Web Services spin down after 15 minutes idle (~60s cold start, 512 MB RAM / 0.1 CPU).
+> 3. **Zero-PHI Export vs. Full Backup:** Owner Dashboard `Export CSV`/`Export JSON` exports operational KPIs only — it does **not** back up clinical or patient tables. Run external encrypted `pg_dump` backups before expiration (see [Backup & Recovery Guide](BACKUP_AND_RECOVERY.md#5-free-tier--external-managed-postgresql-backup--restore-render)).

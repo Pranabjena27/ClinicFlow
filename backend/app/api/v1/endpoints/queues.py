@@ -8,7 +8,9 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, WebSocket, WebSocketDisconnect, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_optional_current_user, require_roles
+from app.api.deps import get_current_user, get_optional_current_user, require_roles, validate_csrf
+from app.core.config import settings
+from app.core.exceptions import ForbiddenException
 from app.core.security import decode_token
 from app.database.session import get_db, SessionLocal
 from app.models.clinic import Clinic
@@ -30,9 +32,12 @@ from app.schemas.queue import (
     TokenSkipRequest,
     TVDisplaySnapshot,
     WalkInTokenCreate,
+    WebSocketTicketRequest,
+    WebSocketTicketResponse,
 )
 from app.services.queue_service import QueueService
 from app.websocket.manager import ws_manager
+from app.websocket.tickets import ws_ticket_store
 
 router = APIRouter(prefix="/queues", tags=["Queue Management Engine"])
 
@@ -557,47 +562,115 @@ _WS_CHANNEL_ROLES = {
 }
 
 
+@router.post("/ws-ticket", response_model=UnifiedResponse[WebSocketTicketResponse])
+def issue_websocket_ticket(
+    payload: WebSocketTicketRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: bool = Depends(validate_csrf),
+):
+    """
+    Issues a short-lived (30s), single-use opaque WebSocket handshake ticket bound
+    to the authenticated active user, clinic tenant, and permitted channel.
+    """
+    allowed_roles = _WS_CHANNEL_ROLES.get(payload.channel)
+    if not allowed_roles or current_user.role not in allowed_roles:
+        raise ForbiddenException(
+            f"Role '{current_user.role}' is not permitted on WebSocket channel '{payload.channel}'."
+        )
+
+    requested_clinic_id = (payload.clinic_id or "").strip()
+    if requested_clinic_id and requested_clinic_id != "default":
+        if current_user.role != "SYSTEM_ADMIN" and requested_clinic_id != current_user.clinic_id:
+            raise ForbiddenException("Cross-clinic WebSocket ticket request forbidden.")
+        resolved_clinic_id = requested_clinic_id
+    else:
+        resolved_clinic_id = current_user.clinic_id
+
+    ticket = ws_ticket_store.issue(
+        user_id=current_user.id,
+        clinic_id=resolved_clinic_id,
+        role=current_user.role,
+        channel=payload.channel,
+    )
+    return UnifiedResponse(
+        success=True,
+        message="Single-use WebSocket ticket issued.",
+        data=WebSocketTicketResponse(
+            ticket=ticket,
+            expires_in_seconds=ws_ticket_store.ttl_seconds,
+        ),
+    )
+
+
 @router.websocket("/ws")
 async def queue_websocket_endpoint(
     websocket: WebSocket,
     clinic_id: Optional[str] = None,
     channel: str = "tv",
     screen_code: Optional[str] = None,
+    ticket: Optional[str] = None,
 ):
     """
     Authenticated & Role-Authorized WebSocket channel (Rule 2.5 & Security Audit):
-    - Requires valid HttpOnly access_token cookie or Authorization Bearer token.
-    - Rejects unauthenticated, deactivated, cross-clinic, or unauthorized channel subscriptions (1008).
+    - Authenticates via single-use opaque WebSocket ticket OR valid HttpOnly access_token cookie / Bearer token.
+    - Re-verifies current active DB user status, role permissions, Origin, and clinic isolation (1008).
     - Immediately transmits complete authoritative non-PHI QUEUE_SNAPSHOT.
     """
+    origin = (websocket.headers.get("origin") or "").strip().rstrip("/")
+    if origin and settings.ENVIRONMENT.lower() in ("staging", "production"):
+        allowed_origins = {o.strip().rstrip("/") for o in settings.CORS_ORIGINS}
+        if origin not in allowed_origins:
+            await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Origin not permitted")
+            return
+
     allowed_roles = _WS_CHANNEL_ROLES.get(channel)
     if not allowed_roles:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Invalid WebSocket channel")
         return
 
-    raw_token = websocket.cookies.get("access_token")
-    if not raw_token:
-        auth_header = websocket.headers.get("authorization")
-        if auth_header and auth_header.startswith("Bearer "):
-            raw_token = auth_header[7:].strip()
+    user_id: Optional[str] = None
+    expected_role: Optional[str] = None
+    bound_clinic_id: Optional[str] = None
 
-    payload = decode_token(raw_token) if raw_token else None
-    if not payload or payload.get("type") != "access" or not payload.get("sub"):
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Authentication required")
-        return
+    if ticket is not None:
+        ticket_payload = ws_ticket_store.consume(ticket, channel=channel, clinic_id=clinic_id)
+        if not ticket_payload:
+            await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Invalid or expired WebSocket ticket")
+            return
+        user_id = ticket_payload.user_id
+        expected_role = ticket_payload.role
+        bound_clinic_id = ticket_payload.clinic_id
+    else:
+        raw_token = websocket.cookies.get("access_token")
+        if not raw_token:
+            auth_header = websocket.headers.get("authorization")
+            if auth_header and auth_header.startswith("Bearer "):
+                raw_token = auth_header[7:].strip()
+
+        payload = decode_token(raw_token) if raw_token else None
+        if not payload or payload.get("type") != "access" or not payload.get("sub"):
+            await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Authentication required")
+            return
+        user_id = str(payload["sub"])
 
     db = SessionLocal()
     try:
-        user = db.query(User).filter(User.id == payload["sub"], User.is_active == True).first()
+        user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
         if not user or user.role not in allowed_roles:
             await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Channel access forbidden")
             return
 
-        if clinic_id and user.role != "SYSTEM_ADMIN" and clinic_id != user.clinic_id:
+        if expected_role and user.role != expected_role:
+            await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="User role mismatch")
+            return
+
+        effective_clinic = clinic_id or bound_clinic_id
+        if effective_clinic and user.role != "SYSTEM_ADMIN" and effective_clinic != user.clinic_id:
             await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Cross-clinic access forbidden")
             return
 
-        cid = clinic_id or user.clinic_id
+        cid = effective_clinic or user.clinic_id
         snapshot = QueueService.get_tv_display_snapshot(db=db, clinic_id=cid, screen_code=screen_code)
     finally:
         db.close()

@@ -33,6 +33,7 @@ import {
   createQueueWebSocket,
   getMyQueueStatus,
   PatientLiveQueueItem,
+  QueueWebSocketHandle,
 } from '../services/queueApi';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
@@ -284,7 +285,7 @@ export const DoctorDirectory: React.FC<DoctorDirectoryProps> = ({ currentLanguag
   // Subscribe to real-time queue events while patient views live tracker
   useEffect(() => {
     if (activeTab !== 'my-appointments' || !currentUser?.clinic_id) return;
-    let ws: WebSocket | null = null;
+    let ws: QueueWebSocketHandle | null = null;
     try {
       ws = createQueueWebSocket(currentUser.clinic_id, 'patient', (msg) => {
         if (msg.event && msg.event !== 'QUEUE_SNAPSHOT') {
@@ -296,9 +297,7 @@ export const DoctorDirectory: React.FC<DoctorDirectoryProps> = ({ currentLanguag
       // Fallback handled by refetchInterval
     }
     return () => {
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.close();
-      }
+      ws?.close();
     };
   }, [activeTab, currentUser?.clinic_id, queryClient, refetchLiveQueue]);
 
