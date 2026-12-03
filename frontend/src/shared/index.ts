@@ -1,0 +1,21 @@
+// Shared Domain Utilities & Enums
+export enum UserRole {
+  OWNER = 'OWNER',
+  DOCTOR = 'DOCTOR',
+  RECEPTIONIST = 'RECEPTIONIST',
+  NURSE = 'NURSE',
+  PATIENT = 'PATIENT',
+  TV_DISPLAY = 'TV_DISPLAY',
+}
+
+export enum QueueStatus {
+  RESERVED = 'RESERVED',
+  WAITING = 'WAITING',
+  CALLED = 'CALLED',
+  IN_CONSULTATION = 'IN_CONSULTATION',
+  ON_HOLD = 'ON_HOLD',
+  COMPLETED = 'COMPLETED',
+  NO_SHOW = 'NO_SHOW',
+  CANCELLED = 'CANCELLED',
+}
+

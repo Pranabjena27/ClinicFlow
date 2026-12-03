@@ -1,0 +1,127 @@
+# ClinicFlow — Production Docker Compose Configuration
+# SECURITY HARDENING:
+# - PostgreSQL & FastAPI run on `clinicflow-internal` (internal: true — zero internet route, zero host port bindings).
+# - Only Nginx reverse-proxy exposes ports 80 (HTTP->HTTPS redirect) & 443 (TLS 1.2/1.3 HTTPS + WSS).
+# - All application secrets loaded from host-restricted `.env.production` (chmod 600, never committed).
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: clinicflow-postgres-prod
+    restart: always
+    env_file:
+      - .env.production
+    expose:
+      - "5432"
+    volumes:
+      - pgdata_prod:/var/lib/postgresql/data
+      - ./backups/prod:/backups
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - clinicflow-internal
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: clinicflow-backend-prod
+    restart: always
+    env_file:
+      - .env.production
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8000/api/v1/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - clinicflow-internal
+      - clinicflow-edge
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ""
+    container_name: clinicflow-frontend-prod
+    restart: always
+    depends_on:
+      backend:
+        condition: service_healthy
+    expose:
+      - "8080"
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - clinicflow-edge
+
+  reverse-proxy:
+    image: nginx:1.27-alpine
+    container_name: clinicflow-nginx-prod
+    restart: always
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.prod.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/certs/prod:/etc/nginx/certs:ro
+      - nginx_logs:/var/log/nginx
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - clinicflow-edge
+
+  # Automated Encrypted Nightly Backup Sidecar (optional profile: backup)
+  db-backup:
+    image: postgres:15-alpine
+    container_name: clinicflow-db-backup-prod
+    profiles: ["backup"]
+    restart: always
+    env_file:
+      - .env.production
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./backups/prod:/backups
+      - ./backend/scripts/postgres_backup.sh:/usr/local/bin/postgres_backup.sh:ro
+    entrypoint: ["/bin/sh", "-c"]
+    # Run daily encrypted pg_dump at 02:00 IST (20:30 UTC) + retention pruning
+    command:
+      - |
+        apk add --no-cache openssl >/dev/null
+        echo "30 20 * * * PGHOST=db /bin/sh /usr/local/bin/postgres_backup.sh >> /backups/backup.log 2>&1" | crontab -
+        crond -f -l 2
+    networks:
+      - clinicflow-internal
+
+volumes:
+  pgdata_prod:
+    driver: local
+  nginx_logs:
+    driver: local
+
+networks:
+  clinicflow-internal:
+    driver: bridge
+    internal: true
+  clinicflow-edge:
+    driver: bridge

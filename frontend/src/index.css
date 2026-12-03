@@ -1,0 +1,40 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: hidden;
+    font-family:
+      'Inter',
+      'Noto Sans',
+      'Noto Sans Devanagari',
+      'Nirmala UI',
+      'Mangal',
+      'Kohinoor Devanagari',
+      'Noto Sans Odia',
+      'Kalinga',
+      'Utkal',
+      system-ui,
+      -apple-system,
+      sans-serif;
+    text-rendering: optimizeLegibility;
+  }
+
+  :lang(hi),
+  :lang(or) {
+    line-height: 1.5;
+  }
+
+  :lang(hi) button,
+  :lang(or) button,
+  :lang(hi) label,
+  :lang(or) label,
+  :lang(hi) th,
+  :lang(or) th {
+    line-height: 1.45;
+    overflow-wrap: break-word;
+  }
+}

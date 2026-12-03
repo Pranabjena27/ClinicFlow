@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ClinicFlow — Healthcare SaaS Design System & Interactive Prototype</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#EFF6FF',
+              100: '#DBEAFE',
+              200: '#BFDBFE',
+              500: '#3B82F6',
+              600: '#2563EB',
+              700: '#1D4ED8',
+              800: '#1E40AF',
+              900: '#1E3A8A',
+            },
+            teal: {
+              50: '#F0FDFA',
+              100: '#CCFBF1',
+              500: '#14B8A6',
+              600: '#0D9488',
+              700: '#0F766E',
+            },
+            surface: {
+              canvas: '#F8FAFC',
+              card: '#FFFFFF',
+              subtle: '#F1F5F9',
+              border: '#E2E8F0',
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans Devanagari', 'Noto Sans Odia', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Menlo', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans+Odia:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans Devanagari', 'Noto Sans Odia', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      50% { transform: scale(1.1); opacity: 0.3; }
+      100% { transform: scale(0.95); opacity: 0.8; }
+    }
+    .pulse-glow {
+      animation: pulse-ring 2.5s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- ================= MASTER CONTROLLER TOP BAR ================= -->
+  <header class="bg-slate-900 border-b border-slate-800 text-white px-4 py-3 sticky top-0 z-50 flex flex-wrap items-center justify-between gap-4 shadow-md">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-teal-500 flex items-center justify-center font-bold text-white shadow-sm">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path>
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="font-bold text-base tracking-tight text-white">ClinicFlow</h1>
+          <span class="text-[11px] font-semibold uppercase tracking-wider bg-blue-900/80 text-blue-300 border border-blue-700/60 px-2 py-0.5 rounded-full">Design System & Prototype</span>
+        </div>
+        <p class="text-xs text-slate-400">Multi-Specialty Clinic Management • 10+ Doctors • Asia/Kolkata</p>
+      </div>
+    </div>
+
+    <!-- Controls: Role Selector -->
+    <div class="flex flex-wrap items-center gap-2">
+      <label class="text-xs font-medium text-slate-400 mr-1">Experience:</label>
+      <div class="inline-flex bg-slate-800 p-1 rounded-lg border border-slate-700 text-xs">
+        <button onclick="setRole('reception')" id="btn-reception" class="role-btn px-3 py-1.5 rounded-md font-medium transition-all bg-blue-600 text-white shadow-sm">
+          Reception Desk
+        </button>
+        <button onclick="setRole('doctor')" id="btn-doctor" class="role-btn px-3 py-1.5 rounded-md font-medium text-slate-300 hover:text-white transition-all">
+          Doctor Console
+        </button>
+        <button onclick="setRole('patient')" id="btn-patient" class="role-btn px-3 py-1.5 rounded-md font-medium text-slate-300 hover:text-white transition-all">
+          Patient (Mobile-First)
+        </button>
+        <button onclick="setRole('tv')" id="btn-tv" class="role-btn px-3 py-1.5 rounded-md font-medium text-slate-300 hover:text-white transition-all">
+          Waiting Room TV
+        </button>
+        <button onclick="setRole('owner')" id="btn-owner" class="role-btn px-3 py-1.5 rounded-md font-medium text-slate-300 hover:text-white transition-all">
+          Owner Analytics
+        </button>
+        <button onclick="setRole('auth')" id="btn-auth" class="role-btn px-3 py-1.5 rounded-md font-medium text-slate-300 hover:text-white transition-all">
+          Auth / Login
+        </button>
+        <button onclick="setRole('components')" id="btn-components" class="role-btn px-3 py-1.5 rounded-md font-medium text-slate-300 hover:text-white transition-all">
+          Component Lab
+        </button>
+      </div>
+    </div>
+
+    <!-- Controls: Language & Viewport -->
+    <div class="flex items-center gap-3">
+      <!-- Language Picker -->
+      <div class="flex items-center bg-slate-800 rounded-lg p-1 border border-slate-700 text-xs font-medium">
+        <button onclick="setLanguage('en')" id="lang-en" class="lang-btn px-2.5 py-1 rounded bg-slate-700 text-white font-semibold">EN</button>
+        <button onclick="setLanguage('hi')" id="lang-hi" class="lang-btn px-2.5 py-1 rounded text-slate-300 hover:text-white">हिन्दी</button>
+        <button onclick="setLanguage('or')" id="lang-or" class="lang-btn px-2.5 py-1 rounded text-slate-300 hover:text-white">ଓଡ଼ିଆ</button>
+      </div>
+
+      <!-- Viewport Device Switcher -->
+      <div class="hidden lg:flex items-center bg-slate-800 rounded-lg p-1 border border-slate-700 text-xs">
+        <button onclick="setViewport('desktop')" id="vp-desktop" title="Desktop 1440px" class="vp-btn p-1.5 rounded bg-slate-700 text-white">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+        </button>
+        <button onclick="setViewport('tablet')" id="vp-tablet" title="Tablet 820px" class="vp-btn p-1.5 rounded text-slate-400 hover:text-white">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+        </button>
+        <button onclick="setViewport('mobile')" id="vp-mobile" title="Mobile 390px" class="vp-btn p-1.5 rounded text-slate-400 hover:text-white">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+        </button>
+      </div>
+
+      <!-- Play Audio Chime Button -->
+      <button onclick="playHospitalChime()" class="flex items-center gap-1.5 text-xs bg-teal-600/30 hover:bg-teal-600/50 text-teal-300 border border-teal-500/40 px-3 py-1.5 rounded-lg transition-all" title="Test Web Audio Hospital Chime">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
+        <span>Chime</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ================= CANVAS CONTAINER ================= -->
+  <main class="flex-1 flex justify-center p-2 sm:p-6 bg-slate-950 overflow-auto">
+    <div id="viewport-frame" class="w-full max-w-[1440px] bg-slate-50 rounded-2xl shadow-2xl transition-all duration-300 min-h-[820px] flex flex-col overflow-hidden border border-slate-800">
+
+      <!-- ================= 1. RECEPTION DESK VIEW ================= -->
+      <section id="view-reception" class="view-panel flex-1 flex flex-col">
+        <!-- Reception Header -->
+        <div class="bg-white border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <span class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
+            </span>
+            <div>
+              <h2 class="text-xl font-bold text-slate-900" data-i18n="reception_title">Front Desk & Queue Reception</h2>
+              <p class="text-xs text-slate-500">Kalinga Multi-Specialty Health Centre • Central Intake</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="relative w-72">
+              <input type="text" placeholder="Search UHID, Mobile, or Name..." class="w-full pl-9 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+            </div>
+            <button onclick="toggleModal('modal-walkin', true)" class="bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm px-4 py-2 rounded-lg shadow-sm flex items-center gap-2 transition-all">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+              <span data-i18n="btn_register_walkin">+ Register Walk-in Patient</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Reception Body Grid -->
+        <div class="p-6 grid grid-cols-1 lg:grid-cols-3 gap-6 flex-1">
+          <!-- Left 2 Cols: Today's Intake & Queue -->
+          <div class="lg:col-span-2 space-y-6">
+            <!-- Active Stats Summary -->
+            <div class="grid grid-cols-3 gap-4">
+              <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                  <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider" data-i18n="stat_waiting">Patients Waiting</p>
+                  <p class="text-2xl font-bold text-amber-600 mt-1">28</p>
+                </div>
+                <span class="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center font-bold">⏳</span>
+              </div>
+              <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                  <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider" data-i18n="stat_active_consult">In Consultation</p>
+                  <p class="text-2xl font-bold text-blue-600 mt-1">9</p>
+                </div>
+                <span class="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-bold">🩺</span>
+              </div>
+              <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                  <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider" data-i18n="stat_completed">Completed Today</p>
+                  <p class="text-2xl font-bold text-emerald-600 mt-1">64</p>
+                </div>
+                <span class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">✓</span>
+              </div>
+            </div>
+
+            <!-- Today's Patient Table -->
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+              <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+                <h3 class="font-semibold text-sm text-slate-800" data-i18n="todays_patient_queue">Today's Patient Queue & Check-in</h3>
+                <span class="text-xs text-slate-500">Updated: Just now</span>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr class="border-b border-slate-200 bg-slate-50 text-slate-500 text-xs uppercase font-semibold">
+                      <th class="py-3 px-4">Token #</th>
+                      <th class="py-3 px-4">Patient & UHID</th>
+                      <th class="py-3 px-4">Assigned Doctor</th>
+                      <th class="py-3 px-4">Source & Slot</th>
+                      <th class="py-3 px-4">Status</th>
+                      <th class="py-3 px-4 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 text-slate-700">
+                    <!-- Row 1: Emergency Priority Walkin -->
+                    <tr class="hover:bg-slate-50/80 transition-colors bg-red-50/30">
+                      <td class="py-3 px-4 font-mono font-bold text-red-600 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
+                        GEN-014
+                      </td>
+                      <td class="py-3 px-4">
+                        <p class="font-semibold text-slate-900">Manoj Kumar Dash</p>
+                        <p class="text-xs text-slate-400 font-mono">CF-202611-00142 • 45y / M</p>
+                      </td>
+                      <td class="py-3 px-4">
+                        <p class="font-medium text-slate-800">Dr. Rajesh Tripathy</p>
+                        <p class="text-xs text-slate-500">Gen. Medicine (Cabin 101)</p>
+                      </td>
+                      <td class="py-3 px-4">
+                        <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800">Walk-in</span>
+                        <p class="text-xs text-slate-400 mt-0.5">Priority: Chest Pain</p>
+                      </td>
+                      <td class="py-3 px-4">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700">
+                          <span class="w-1.5 h-1.5 rounded-full bg-red-600"></span> Emergency
+                        </span>
+                      </td>
+                      <td class="py-3 px-4 text-right">
+                        <button onclick="alert('Token GEN-014 bumped to top of Doctor queue!')" class="text-xs bg-red-600 hover:bg-red-700 text-white font-medium px-3 py-1.5 rounded-md shadow-sm transition-all">
+                          Bumped
+                        </button>
+                      </td>
+                    </tr>
+
+                    <!-- Row 2: Online Pre-booked Needs Checkin -->
+                    <tr class="hover:bg-slate-50/80 transition-colors">
+                      <td class="py-3 px-4 font-mono font-semibold text-blue-600">CRD-008</td>
+                      <td class="py-3 px-4">
+                        <p class="font-semibold text-slate-900">Priyadarshini Sahu</p>
+                        <p class="text-xs text-slate-400 font-mono">CF-202611-00089 • 38y / F</p>
+                      </td>
+                      <td class="py-3 px-4">
+                        <p class="font-medium text-slate-800">Dr. Subhashree Mohapatra</p>
+                        <p class="text-xs text-slate-500">Cardiology (Cabin 102)</p>
+                      </td>
+                      <td class="py-3 px-4">
+                        <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-100 text-blue-800">Online Slot</span>
+                        <p class="text-xs text-slate-500 mt-0.5">10:30 AM - 10:45 AM</p>
+                      </td>
+                      <td class="py-3 px-4">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
+                          <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> Reserved (Unarrived)
+                        </span>
+                      </td>
+                      <td class="py-3 px-4 text-right">
+                        <button onclick="checkInPatient(this, 'CRD-008')" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-3 py-1.5 rounded-md shadow-sm transition-all">
+                          Check In & Activate
+                        </button>
+                      </td>
+                    </tr>
+
+                    <!-- Row 3: Active Waiting Patient -->
+                    <tr class="hover:bg-slate-50/80 transition-colors">
+                      <td class="py-3 px-4 font-mono font-semibold text-slate-800">PED-004</td>
+                      <td class="py-3 px-4">
+                        <p class="font-semibold text-slate-900">Aarav Pattnaik</p>
+                        <p class="text-xs text-slate-400 font-mono">CF-202611-00104 • 6y / M</p>
+                      </td>
+                      <td class="py-3 px-4">
+                        <p class="font-medium text-slate-800">Dr. Ananya Mishra</p>
+                        <p class="text-xs text-slate-500">Pediatrics (Cabin 103)</p>
+                      </td>
+                      <td class="py-3 px-4">
+                        <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800">Walk-in</span>
+                        <p class="text-xs text-slate-500 mt-0.5">Arrived 10:10 AM</p>
+                      </td>
+                      <td class="py-3 px-4">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
+                          <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Waiting
+                        </span>
+                      </td>
+                      <td class="py-3 px-4 text-right">
+                        <button onclick="printSlip('PED-004', 'Aarav Pattnaik', 'Dr. Ananya Mishra', 'Cabin 103')" class="text-xs text-slate-600 hover:text-blue-600 border border-slate-200 hover:border-blue-400 px-2.5 py-1.5 rounded-md font-medium transition-all">
+                          Print Slip 🖨️
+                        </button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right 1 Col: Doctor Cabin Status Sidebar -->
+          <div class="space-y-4">
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+              <h3 class="font-semibold text-sm text-slate-800 mb-3 flex items-center justify-between">
+                <span data-i18n="doctor_cabin_status">Doctor Cabin Live Status</span>
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              </h3>
+              <div class="space-y-3">
+                <!-- Cabin 101 -->
+                <div class="p-3 bg-slate-50 border border-slate-100 rounded-lg flex items-center justify-between">
+                  <div>
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-xs font-mono font-bold text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded">C-101</span>
+                      <p class="text-sm font-semibold text-slate-800">Dr. Rajesh Tripathy</p>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-0.5">Gen. Medicine • Serving <span class="font-mono font-bold text-slate-900">GEN-013</span></p>
+                  </div>
+                  <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700">In Consult</span>
+                </div>
+
+                <!-- Cabin 102 -->
+                <div class="p-3 bg-slate-50 border border-slate-100 rounded-lg flex items-center justify-between">
+                  <div>
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-xs font-mono font-bold text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded">C-102</span>
+                      <p class="text-sm font-semibold text-slate-800">Dr. Subhashree Mohapatra</p>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-0.5">Cardiology • Serving <span class="font-mono font-bold text-slate-900">CRD-007</span></p>
+                  </div>
+                  <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700">In Consult</span>
+                </div>
+
+                <!-- Cabin 103 -->
+                <div class="p-3 bg-slate-50 border border-slate-100 rounded-lg flex items-center justify-between">
+                  <div>
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-xs font-mono font-bold text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded">C-103</span>
+                      <p class="text-sm font-semibold text-slate-800">Dr. Ananya Mishra</p>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-0.5">Pediatrics • Waiting: 4</p>
+                  </div>
+                  <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Available</span>
+                </div>
+
+                <!-- Cabin 104 -->
+                <div class="p-3 bg-slate-50 border border-slate-100 rounded-lg flex items-center justify-between opacity-75">
+                  <div>
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-xs font-mono font-bold text-slate-600 bg-slate-200 px-1.5 py-0.5 rounded">C-104</span>
+                      <p class="text-sm font-semibold text-slate-800">Dr. Pradeep Jena</p>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-0.5">Orthopedics • Break till 11:30</p>
+                  </div>
+                  <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">On Break</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Quick Action Info Box -->
+            <div class="bg-gradient-to-br from-blue-50 to-teal-50 border border-blue-200 rounded-xl p-4 text-xs text-slate-700">
+              <h4 class="font-bold text-blue-900 mb-1 flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                Receptionist Rule Directive
+              </h4>
+              <p class="text-slate-600">Per Rule 2.3 of AGENTS.md, front desk operators cannot view consultation notes or clinical diagnoses. All medical data is shielded.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ================= 2. DOCTOR CONSOLE VIEW ================= -->
+      <section id="view-doctor" class="view-panel flex-1 hidden flex-col">
+        <!-- Doctor Top Bar -->
+        <div class="bg-white border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <span class="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center font-bold">🩺</span>
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-xl font-bold text-slate-900">Dr. Subhashree Mohapatra</h2>
+                <span class="text-xs font-semibold bg-teal-100 text-teal-800 px-2 py-0.5 rounded-full">Cardiology • Cabin 102</span>
+              </div>
+              <p class="text-xs text-slate-500">Reg No: OM-64829 • Daily Cap: 35 Patients</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-xs font-medium text-slate-500">Current Status:</span>
+            <select class="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-blue-500 text-slate-700">
+              <option>🟢 Available</option>
+              <option>🟡 On Break</option>
+              <option>🔴 Off Duty</option>
+            </select>
+            <button onclick="callNextPatientDoctor()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm px-4 py-2 rounded-lg shadow-sm flex items-center gap-2 transition-all">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"></path></svg>
+              <span>Call Next Patient (Alt+N)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Doctor Workspace Grid -->
+        <div class="p-6 grid grid-cols-1 lg:grid-cols-4 gap-6 flex-1">
+          <!-- Column 1: Doctor's Queue List -->
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col space-y-3">
+            <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+              <h3 class="font-bold text-xs uppercase tracking-wider text-slate-500" data-i18n="waiting_queue">Waiting Queue (Cabin 102)</h3>
+              <span class="bg-blue-100 text-blue-800 text-xs font-bold px-2 py-0.5 rounded-full">5 Waiting</span>
+            </div>
+            <div class="space-y-2 overflow-y-auto max-h-[580px] pr-1 custom-scrollbar">
+              <!-- Active Patient Card -->
+              <div class="p-3 rounded-lg border-2 border-blue-600 bg-blue-50/50 shadow-sm">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="font-mono text-xs font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded">CRD-007</span>
+                  <span class="text-[11px] font-bold text-purple-700 bg-purple-100 px-2 py-0.5 rounded-full animate-pulse">In Cabin</span>
+                </div>
+                <p class="font-bold text-sm text-slate-900">Sarat Chandra Panda</p>
+                <p class="text-xs text-slate-500 font-mono">CF-202611-00052 • 56y / M</p>
+                <div class="mt-2 text-xs flex items-center justify-between text-slate-600 border-t border-blue-200/60 pt-1.5">
+                  <span>BP: 142/90 ⚠️</span>
+                  <span>Wait: 14 mins</span>
+                </div>
+              </div>
+
+              <!-- Next Waiting -->
+              <div class="p-3 rounded-lg border border-slate-200 bg-white hover:border-slate-300 transition-all">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="font-mono text-xs font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">CRD-008</span>
+                  <span class="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">Next</span>
+                </div>
+                <p class="font-semibold text-sm text-slate-800">Priyadarshini Sahu</p>
+                <p class="text-xs text-slate-400 font-mono">CF-202611-00089 • 38y / F</p>
+              </div>
+
+              <!-- Queue 3 -->
+              <div class="p-3 rounded-lg border border-slate-200 bg-white hover:border-slate-300 transition-all">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="font-mono text-xs font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">CRD-009</span>
+                  <span class="text-[11px] text-slate-500">Waiting</span>
+                </div>
+                <p class="font-semibold text-sm text-slate-800">Bikash Mohanty</p>
+                <p class="text-xs text-slate-400 font-mono">CF-202611-00112 • 62y / M</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Column 2 & 3: Active Consultation EMR -->
+          <div class="lg:col-span-2 space-y-4 flex flex-col">
+            <!-- Active Patient Banner -->
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center font-bold text-base">
+                  SP
+                </div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h3 class="text-lg font-bold text-slate-900">Sarat Chandra Panda</h3>
+                    <span class="text-xs font-bold font-mono bg-blue-100 text-blue-800 px-2 py-0.5 rounded">CRD-007</span>
+                  </div>
+                  <p class="text-xs text-slate-500 font-mono">UHID: CF-202611-00052 • Male • 56 Years • Blood: B+</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-1 rounded-md text-xs font-bold bg-red-100 text-red-800 border border-red-200 flex items-center gap-1">
+                  ⚠️ Allergy: Penicillin
+                </span>
+              </div>
+            </div>
+
+            <!-- Triage Vitals Bar -->
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3" data-i18n="triage_vitals">Triage Vitals (Recorded by Staff)</h4>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                  <span class="text-xs text-slate-500 block">Blood Pressure</span>
+                  <span class="text-base font-bold text-amber-600">142/90</span>
+                  <span class="text-[10px] text-slate-400 block">mmHg</span>
+                </div>
+                <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                  <span class="text-xs text-slate-500 block">Heart Rate</span>
+                  <span class="text-base font-bold text-slate-800">78</span>
+                  <span class="text-[10px] text-slate-400 block">bpm</span>
+                </div>
+                <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                  <span class="text-xs text-slate-500 block">Oxygen (SpO2)</span>
+                  <span class="text-base font-bold text-emerald-600">98%</span>
+                  <span class="text-[10px] text-slate-400 block">Room Air</span>
+                </div>
+                <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                  <span class="text-xs text-slate-500 block">BMI (Auto-calc)</span>
+                  <span class="text-base font-bold text-slate-800">25.4</span>
+                  <span class="text-[10px] text-amber-600 font-semibold block">Overweight</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Chief Complaint & Notes -->
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3 flex-1 flex flex-col">
+              <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1" data-i18n="chief_complaints">Chief Complaints</label>
+                <input type="text" value="Exertional breathlessness for 2 weeks, intermittent mild palpitations." class="w-full text-sm px-3 py-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500">
+              </div>
+
+              <div class="flex-1 flex flex-col">
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1" data-i18n="clinical_findings">Clinical Findings & Examination</label>
+                <textarea rows="4" class="w-full flex-1 text-sm px-3 py-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 custom-scrollbar" placeholder="Enter cardiovascular examination, S1 S2 heard, bilateral clear chest...">Cardiovascular exam: Normal S1 S2. No murmur. Apex beat 5th ICS in midclavicular line. Lungs clear to auscultation bilaterally. No pedal edema.</textarea>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1" data-i18n="diagnoses">Provisional Diagnosis (ICD-10)</label>
+                <div class="flex gap-2">
+                  <input type="text" value="I10 — Essential (Primary) Hypertension" class="flex-1 text-sm px-3 py-2 border border-slate-200 rounded-lg bg-slate-50">
+                  <button class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-lg font-medium">+ Add ICD</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Column 4: Fast Prescription Panel -->
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between space-y-4">
+            <div>
+              <div class="flex items-center justify-between pb-2 border-b border-slate-100 mb-3">
+                <h3 class="font-bold text-xs uppercase tracking-wider text-slate-500" data-i18n="rx_builder">Digital Rx Builder</h3>
+                <span class="text-xs text-blue-600 font-mono font-bold">RX-202611-0042</span>
+              </div>
+
+              <!-- Prescription List -->
+              <div class="space-y-2.5">
+                <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1">
+                  <div class="flex justify-between font-bold text-slate-800">
+                    <span>Tab. Telmisartan</span>
+                    <span>40 mg</span>
+                  </div>
+                  <div class="flex justify-between text-slate-500 text-[11px]">
+                    <span class="font-mono bg-blue-100 text-blue-800 px-1 rounded">1-0-0</span>
+                    <span>After Breakfast</span>
+                    <span>30 Days</span>
+                  </div>
+                </div>
+
+                <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1">
+                  <div class="flex justify-between font-bold text-slate-800">
+                    <span>Tab. Rosuvastatin</span>
+                    <span>10 mg</span>
+                  </div>
+                  <div class="flex justify-between text-slate-500 text-[11px]">
+                    <span class="font-mono bg-blue-100 text-blue-800 px-1 rounded">0-0-1</span>
+                    <span>At Bedtime</span>
+                    <span>30 Days</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Add Drug Trigger -->
+              <button class="w-full mt-3 py-2 border border-dashed border-blue-400 text-blue-600 hover:bg-blue-50 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1">
+                + Add Medication
+              </button>
+            </div>
+
+            <!-- Lock and Finalize Button -->
+            <div class="space-y-2 pt-3 border-t border-slate-100">
+              <button onclick="finalizeConsultation()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm py-2.5 rounded-lg shadow-sm transition-all flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                <span data-i18n="btn_finalize_rx">Finalize & Sign Rx</span>
+              </button>
+              <p class="text-[10px] text-center text-slate-400">Rule 2.3: Finalized records become permanently read-only.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ================= 3. PATIENT MOBILE-FIRST VIEW ================= -->
+      <section id="view-patient" class="view-panel flex-1 hidden flex-col items-center justify-center p-4 bg-slate-100">
+        <!-- Mobile Frame Mockup Container -->
+        <div class="w-full max-w-[390px] bg-white rounded-3xl shadow-xl border-4 border-slate-800 overflow-hidden flex flex-col min-h-[700px]">
+          <!-- Mobile Status Bar -->
+          <div class="bg-slate-900 text-white px-5 py-2.5 flex items-center justify-between text-xs font-medium">
+            <span>10:35 AM</span>
+            <div class="flex items-center gap-1.5">
+              <span>5G</span>
+              <span class="w-4 h-2 rounded bg-white inline-block"></span>
+            </div>
+          </div>
+
+          <!-- Mobile App Header -->
+          <div class="bg-blue-600 text-white px-5 py-4 flex items-center justify-between">
+            <div>
+              <p class="text-xs text-blue-200">Kalinga Clinic Portal</p>
+              <h2 class="text-base font-bold">Hello, Priyadarshini</h2>
+            </div>
+            <span class="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center font-bold text-xs">PS</span>
+          </div>
+
+          <!-- Mobile Content Tabs -->
+          <div class="flex border-b border-slate-200 text-xs font-bold text-center bg-slate-50">
+            <button onclick="setPatientTab('tracker')" id="pt-tab-tracker" class="flex-1 py-3 border-b-2 border-blue-600 text-blue-600">Live Queue</button>
+            <button onclick="setPatientTab('booking')" id="pt-tab-booking" class="flex-1 py-3 text-slate-500 hover:text-slate-800">Book Slot</button>
+            <button onclick="setPatientTab('prescriptions')" id="pt-tab-prescriptions" class="flex-1 py-3 text-slate-500 hover:text-slate-800">My Records</button>
+          </div>
+
+          <!-- Mobile Tab 1: Live Queue Status -->
+          <div id="patient-content-tracker" class="p-5 flex-1 flex flex-col justify-between space-y-4">
+            <!-- Token Status Hero Card -->
+            <div class="bg-gradient-to-b from-blue-50 to-white rounded-2xl border border-blue-200 p-5 text-center relative overflow-hidden shadow-sm">
+              <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800 mb-2">
+                Cardiology • Cabin 102
+              </span>
+              <p class="text-xs text-slate-500 font-medium">Your Token Number</p>
+              <div class="my-3 font-mono text-4xl font-extrabold text-blue-700 tracking-wider">
+                CRD-008
+              </div>
+              <p class="text-sm font-semibold text-slate-800">Dr. Subhashree Mohapatra</p>
+
+              <!-- Live Pulse State -->
+              <div class="mt-4 pt-4 border-t border-blue-100 flex items-center justify-around text-xs">
+                <div>
+                  <span class="text-slate-400 block text-[11px]">Currently Serving</span>
+                  <span class="font-mono font-bold text-emerald-600 text-base">CRD-007</span>
+                </div>
+                <div class="h-6 w-px bg-slate-200"></div>
+                <div>
+                  <span class="text-slate-400 block text-[11px]">Ahead of You</span>
+                  <span class="font-bold text-blue-600 text-base">1 Patient</span>
+                </div>
+                <div class="h-6 w-px bg-slate-200"></div>
+                <div>
+                  <span class="text-slate-400 block text-[11px]">Est. Wait</span>
+                  <span class="font-bold text-amber-600 text-base">~12 min</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Arrival Check-in Notice -->
+            <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex items-start gap-3">
+              <span class="text-lg">✅</span>
+              <div>
+                <p class="text-xs font-bold text-emerald-900">Checked In at Reception</p>
+                <p class="text-[11px] text-emerald-700 mt-0.5">You are in the active queue. Please remain in the 1st Floor Waiting Hall.</p>
+              </div>
+            </div>
+
+            <!-- Call-to-action Refresh / Directions -->
+            <div class="space-y-2">
+              <button onclick="playHospitalChime(); alert('Live Token Alert: Dr. Subhashree Mohapatra is ready for CRD-008 in Cabin 102!')" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs py-3 rounded-xl shadow transition-all flex items-center justify-center gap-2">
+                <span>Simulate Call Notification 🔔</span>
+              </button>
+              <p class="text-[10px] text-center text-slate-400 font-mono">UHID: CF-202611-00089</p>
+            </div>
+          </div>
+
+          <!-- Mobile Tab 2: Booking Form (Hidden by default) -->
+          <div id="patient-content-booking" class="p-5 flex-1 hidden space-y-4 text-xs">
+            <h3 class="font-bold text-sm text-slate-800">Select Specialty & Slot</h3>
+            <div class="space-y-2">
+              <label class="block font-semibold text-slate-600">Department</label>
+              <select class="w-full p-2.5 border border-slate-200 rounded-lg bg-slate-50 font-medium">
+                <option>Cardiology (Dr. Subhashree Mohapatra)</option>
+                <option>Pediatrics (Dr. Ananya Mishra)</option>
+                <option>General Medicine (Dr. Rajesh Tripathy)</option>
+              </select>
+            </div>
+            <div class="space-y-2">
+              <label class="block font-semibold text-slate-600">Select Date</label>
+              <input type="date" value="2026-11-20" class="w-full p-2.5 border border-slate-200 rounded-lg bg-slate-50 font-medium">
+            </div>
+            <div class="space-y-2">
+              <label class="block font-semibold text-slate-600">Available Slots</label>
+              <div class="grid grid-cols-2 gap-2">
+                <button class="p-2 border-2 border-blue-600 bg-blue-50 text-blue-700 font-bold rounded-lg text-center">10:00 - 10:15 AM</button>
+                <button class="p-2 border border-slate-200 bg-white text-slate-700 font-medium rounded-lg text-center">10:15 - 10:30 AM</button>
+                <button class="p-2 border border-slate-200 bg-white text-slate-700 font-medium rounded-lg text-center">10:30 - 10:45 AM</button>
+                <button class="p-2 border border-slate-200 bg-white text-slate-700 font-medium rounded-lg text-center">10:45 - 11:00 AM</button>
+              </div>
+            </div>
+            <button onclick="alert('Appointment Confirmed! Token CRD-010 Reserved. Please check-in upon arrival at reception.')" class="w-full bg-blue-600 text-white font-bold py-3 rounded-xl mt-4">
+              Confirm Booking (Token Reserved)
+            </button>
+          </div>
+
+          <!-- Mobile Tab 3: Records (Hidden by default) -->
+          <div id="patient-content-prescriptions" class="p-5 flex-1 hidden space-y-3 text-xs">
+            <h3 class="font-bold text-sm text-slate-800">Past Prescriptions</h3>
+            <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between">
+              <div>
+                <p class="font-bold text-slate-800">Dr. Subhashree Mohapatra</p>
+                <p class="text-[11px] text-slate-500">12 Oct 2026 • Rx-202610-0081</p>
+              </div>
+              <button onclick="alert('Viewing Signed Digital Prescription PDF with QR Code!')" class="text-blue-600 font-bold text-xs">Download PDF</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ================= 4. WAITING ROOM TV DISPLAY VIEW ================= -->
+      <section id="view-tv" class="view-panel flex-1 hidden flex-col bg-slate-900 text-white">
+        <!-- TV Top Banner -->
+        <div class="bg-slate-950 border-b border-slate-800 px-8 py-5 flex items-center justify-between">
+          <div class="flex items-center gap-4">
+            <div class="w-12 h-12 rounded-xl bg-blue-600 flex items-center justify-center font-bold text-xl shadow-lg">
+              🏥
+            </div>
+            <div>
+              <h1 class="text-2xl font-black tracking-wide text-white uppercase" data-i18n="tv_clinic_name">Kalinga Multi-Specialty Health Centre</h1>
+              <p class="text-sm text-slate-400 font-medium" data-i18n="tv_live_token_display">Waiting Hall Live Consultation Display • Floor 1</p>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="font-mono text-3xl font-extrabold text-blue-400" id="tv-clock">10:35:42 AM</div>
+            <p class="text-xs text-slate-400 font-medium">Asia/Kolkata (IST)</p>
+          </div>
+        </div>
+
+        <!-- TV Calling Notification Flash Banner -->
+        <div id="tv-announcement-banner" class="bg-gradient-to-r from-blue-700 via-teal-600 to-blue-700 px-8 py-3.5 flex items-center justify-between shadow-lg border-y border-blue-400/30">
+          <div class="flex items-center gap-3">
+            <span class="w-3 h-3 rounded-full bg-amber-300 animate-ping"></span>
+            <span class="text-sm font-extrabold uppercase tracking-widest text-blue-100">Now Calling:</span>
+            <span class="font-mono text-xl font-black text-white px-3 py-0.5 rounded bg-blue-900/60 border border-blue-400/40">CRD-007</span>
+            <span class="text-base font-bold text-white">Please proceed to Cabin 102 — Dr. Subhashree Mohapatra</span>
+          </div>
+          <span class="text-xs font-semibold uppercase tracking-wider bg-black/30 px-3 py-1 rounded-full text-slate-200">
+            ଓଡ଼ିଆ: କ୍ୟାବିନ 102 କୁ ଯାଆନ୍ତୁ
+          </span>
+        </div>
+
+        <!-- TV Multi-Cabin Grid -->
+        <div class="p-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 flex-1">
+          <!-- Cabin Card 1: Cardiology (Active Calling) -->
+          <div class="bg-slate-800/90 border-2 border-blue-500 rounded-2xl p-6 flex flex-col justify-between shadow-xl relative overflow-hidden">
+            <div class="absolute top-0 right-0 bg-blue-500 text-white font-bold text-xs uppercase px-3 py-1 rounded-bl-xl">
+              Now Serving
+            </div>
+            <div>
+              <span class="text-xs font-mono font-bold text-blue-400 bg-blue-950/80 px-2 py-1 rounded">CABIN 102</span>
+              <h3 class="text-lg font-bold text-white mt-2">Dr. Subhashree Mohapatra</h3>
+              <p class="text-xs text-slate-400">Cardiology</p>
+            </div>
+
+            <!-- Massive Token Hero -->
+            <div class="my-6 text-center py-4 bg-slate-900/80 rounded-xl border border-blue-500/40">
+              <p class="text-xs uppercase tracking-wider text-slate-400">Active Token</p>
+              <div class="font-mono text-5xl font-black text-blue-400 mt-1">
+                CRD-007
+              </div>
+            </div>
+
+            <!-- Next in Queue -->
+            <div class="border-t border-slate-700/80 pt-3 flex items-center justify-between text-xs text-slate-400">
+              <span>Next:</span>
+              <div class="flex gap-2 font-mono font-bold text-slate-200">
+                <span class="bg-slate-700 px-2 py-0.5 rounded">CRD-008</span>
+                <span class="bg-slate-700 px-2 py-0.5 rounded">CRD-009</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cabin Card 2: General Medicine -->
+          <div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-6 flex flex-col justify-between shadow-lg">
+            <div>
+              <span class="text-xs font-mono font-bold text-slate-400 bg-slate-900 px-2 py-1 rounded">CABIN 101</span>
+              <h3 class="text-lg font-bold text-white mt-2">Dr. Rajesh Tripathy</h3>
+              <p class="text-xs text-slate-400">General Medicine</p>
+            </div>
+            <div class="my-6 text-center py-4 bg-slate-900/80 rounded-xl border border-slate-700">
+              <p class="text-xs uppercase tracking-wider text-slate-400">Active Token</p>
+              <div class="font-mono text-5xl font-black text-slate-100 mt-1">
+                GEN-013
+              </div>
+            </div>
+            <div class="border-t border-slate-700 pt-3 flex items-center justify-between text-xs text-slate-400">
+              <span>Next:</span>
+              <div class="flex gap-2 font-mono font-bold text-slate-200">
+                <span class="bg-slate-700 px-2 py-0.5 rounded text-red-400">GEN-014 🚨</span>
+                <span class="bg-slate-700 px-2 py-0.5 rounded">GEN-015</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cabin Card 3: Pediatrics -->
+          <div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-6 flex flex-col justify-between shadow-lg">
+            <div>
+              <span class="text-xs font-mono font-bold text-slate-400 bg-slate-900 px-2 py-1 rounded">CABIN 103</span>
+              <h3 class="text-lg font-bold text-white mt-2">Dr. Ananya Mishra</h3>
+              <p class="text-xs text-slate-400">Pediatrics</p>
+            </div>
+            <div class="my-6 text-center py-4 bg-slate-900/80 rounded-xl border border-slate-700">
+              <p class="text-xs uppercase tracking-wider text-slate-400">Active Token</p>
+              <div class="font-mono text-5xl font-black text-emerald-400 mt-1">
+                PED-003
+              </div>
+            </div>
+            <div class="border-t border-slate-700 pt-3 flex items-center justify-between text-xs text-slate-400">
+              <span>Next:</span>
+              <div class="flex gap-2 font-mono font-bold text-slate-200">
+                <span class="bg-slate-700 px-2 py-0.5 rounded">PED-004</span>
+                <span class="bg-slate-700 px-2 py-0.5 rounded">PED-005</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cabin Card 4: Orthopedics (Break) -->
+          <div class="bg-slate-800/50 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between shadow-lg opacity-60">
+            <div>
+              <span class="text-xs font-mono font-bold text-slate-500 bg-slate-900 px-2 py-1 rounded">CABIN 104</span>
+              <h3 class="text-lg font-bold text-slate-300 mt-2">Dr. Pradeep Jena</h3>
+              <p class="text-xs text-slate-500">Orthopedics</p>
+            </div>
+            <div class="my-6 text-center py-4 bg-slate-900/40 rounded-xl border border-slate-800">
+              <p class="text-xs uppercase tracking-wider text-amber-500 font-semibold">Doctor On Break</p>
+              <div class="text-base font-semibold text-slate-400 mt-2">
+                Resumes 11:30 AM
+              </div>
+            </div>
+            <div class="border-t border-slate-800 pt-3 text-center text-xs text-slate-500">
+              Cabin Temporarily Paused
+            </div>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ================= 5. OWNER ANALYTICS DASHBOARD VIEW ================= -->
+      <section id="view-owner" class="view-panel flex-1 hidden flex-col">
+        <!-- Owner Header -->
+        <div class="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-bold text-slate-900" data-i18n="owner_title">Executive Administration & Clinic Analytics</h2>
+            <p class="text-xs text-slate-500">Medical Director Overview • 10 Doctors Operational</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-xs text-slate-500">Timeframe: Today (19 Nov 2026)</span>
+            <button class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3 py-2 rounded-lg">Export Report</button>
+          </div>
+        </div>
+
+        <div class="p-6 space-y-6 flex-1">
+          <!-- 4 KPIs Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+              <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Patients Today</p>
+              <p class="text-3xl font-extrabold text-slate-900 mt-2">124</p>
+              <p class="text-xs text-emerald-600 font-semibold mt-1">↑ +14% vs 30-day average</p>
+            </div>
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+              <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Avg Patient Wait Time</p>
+              <p class="text-3xl font-extrabold text-blue-600 mt-2">18.4 <span class="text-sm font-normal text-slate-500">mins</span></p>
+              <p class="text-xs text-emerald-600 font-semibold mt-1">↓ -3.2 mins faster than target</p>
+            </div>
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+              <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Avg Consult Duration</p>
+              <p class="text-3xl font-extrabold text-slate-900 mt-2">11.8 <span class="text-sm font-normal text-slate-500">mins</span></p>
+              <p class="text-xs text-slate-500 font-semibold mt-1">Optimal care standard</p>
+            </div>
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+              <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Doctor Utilization</p>
+              <p class="text-3xl font-extrabold text-teal-600 mt-2">89.2%</p>
+              <p class="text-xs text-slate-500 font-semibold mt-1">10 cabins active</p>
+            </div>
+          </div>
+
+          <!-- Doctor Throughput Table -->
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+              <h3 class="font-bold text-sm text-slate-800">Doctor Real-time Operational Throughput</h3>
+              <span class="text-xs text-slate-500">Real-time DB query</span>
+            </div>
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase font-semibold text-slate-500">
+                <tr>
+                  <th class="py-3 px-4">Doctor</th>
+                  <th class="py-3 px-4">Specialty</th>
+                  <th class="py-3 px-4">Cabin</th>
+                  <th class="py-3 px-4">Completed</th>
+                  <th class="py-3 px-4">In Waiting</th>
+                  <th class="py-3 px-4">Avg Wait</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-slate-700">
+                <tr class="hover:bg-slate-50">
+                  <td class="py-3 px-4 font-bold text-slate-900">Dr. Rajesh Tripathy</td>
+                  <td class="py-3 px-4">General Medicine</td>
+                  <td class="py-3 px-4 font-mono">101</td>
+                  <td class="py-3 px-4 font-semibold text-emerald-600">18</td>
+                  <td class="py-3 px-4 font-semibold text-amber-600">6</td>
+                  <td class="py-3 px-4">16.2 mins</td>
+                </tr>
+                <tr class="hover:bg-slate-50">
+                  <td class="py-3 px-4 font-bold text-slate-900">Dr. Subhashree Mohapatra</td>
+                  <td class="py-3 px-4">Cardiology</td>
+                  <td class="py-3 px-4 font-mono">102</td>
+                  <td class="py-3 px-4 font-semibold text-emerald-600">14</td>
+                  <td class="py-3 px-4 font-semibold text-amber-600">5</td>
+                  <td class="py-3 px-4">19.5 mins</td>
+                </tr>
+                <tr class="hover:bg-slate-50">
+                  <td class="py-3 px-4 font-bold text-slate-900">Dr. Ananya Mishra</td>
+                  <td class="py-3 px-4">Pediatrics</td>
+                  <td class="py-3 px-4 font-mono">103</td>
+                  <td class="py-3 px-4 font-semibold text-emerald-600">16</td>
+                  <td class="py-3 px-4 font-semibold text-amber-600">4</td>
+                  <td class="py-3 px-4">14.1 mins</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ================= 6. AUTH / LOGIN VIEW ================= -->
+      <section id="view-auth" class="view-panel flex-1 hidden flex-col items-center justify-center p-6 bg-slate-100">
+        <div class="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 p-8 space-y-6">
+          <div class="text-center">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 to-teal-500 mx-auto flex items-center justify-center font-bold text-white text-xl shadow-md">
+              🏥
+            </div>
+            <h2 class="text-2xl font-bold text-slate-900 mt-4">Welcome to ClinicFlow</h2>
+            <p class="text-xs text-slate-500 mt-1">Multi-Specialty Clinic Management System</p>
+          </div>
+
+          <!-- Role Pill Quick Selector (Simulation) -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Simulate Role Login:</label>
+            <div class="grid grid-cols-3 gap-2 text-xs">
+              <button onclick="simulateLogin('DOCTOR')" class="py-2 px-2 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold rounded-lg border border-blue-200 text-center">Doctor</button>
+              <button onclick="simulateLogin('RECEPTION')" class="py-2 px-2 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold rounded-lg border border-slate-200 text-center">Reception</button>
+              <button onclick="simulateLogin('OWNER')" class="py-2 px-2 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold rounded-lg border border-slate-200 text-center">Admin</button>
+            </div>
+          </div>
+
+          <form onsubmit="event.preventDefault(); alert('Logged in securely! Tokens set as HttpOnly cookies (Zero LocalStorage Rule).');" class="space-y-4">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Mobile Number or Email</label>
+              <input type="text" value="+91 98765 43210" class="w-full px-3 py-2.5 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Password</label>
+              <input type="password" value="••••••••••••" class="w-full px-3 py-2.5 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            </div>
+            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg shadow-sm transition-all text-sm">
+              Sign In to ClinicFlow
+            </button>
+          </form>
+
+          <p class="text-[11px] text-center text-slate-400">
+            Protected by 256-bit encryption • DISHA Compliant • Zero LocalStorage Session
+          </p>
+        </div>
+      </section>
+
+
+      <!-- ================= 7. COMPONENT LAB VIEW ================= -->
+      <section id="view-components" class="view-panel flex-1 hidden flex-col p-6 space-y-6 overflow-y-auto max-h-[800px] custom-scrollbar">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">ClinicFlow Component Design System Lab</h2>
+          <p class="text-xs text-slate-500">Atomic and composite components built with Tailwind CSS design tokens.</p>
+        </div>
+
+        <!-- Buttons Section -->
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">1. Buttons</h3>
+          <div class="flex flex-wrap items-center gap-3">
+            <button class="bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm px-4 py-2 rounded-lg shadow-sm">Primary Button</button>
+            <button class="bg-teal-600 hover:bg-teal-700 text-white font-medium text-sm px-4 py-2 rounded-lg shadow-sm">Teal Triage</button>
+            <button class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm px-4 py-2 rounded-lg shadow-sm">Success Action</button>
+            <button class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-medium text-sm px-4 py-2 rounded-lg">Destructive</button>
+            <button class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-medium text-sm px-4 py-2 rounded-lg">Outline</button>
+            <button disabled class="bg-slate-100 text-slate-400 font-medium text-sm px-4 py-2 rounded-lg cursor-not-allowed">Disabled</button>
+          </div>
+        </div>
+
+        <!-- Status Badges Section -->
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">2. Queue & Clinical Status Badges</h3>
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800"><span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span> Called (Active)</span>
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800"><span class="w-1.5 h-1.5 rounded-full bg-purple-600"></span> In Consultation</span>
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800"><span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span> Waiting</span>
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span> Completed</span>
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800"><span class="w-1.5 h-1.5 rounded-full bg-red-600"></span> Emergency Priority</span>
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> No Show</span>
+          </div>
+        </div>
+
+        <!-- Inputs and Error States -->
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">3. Form Input & Validation States</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Standard Input</label>
+              <input type="text" placeholder="Enter patient name..." class="w-full text-sm px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Focused Input</label>
+              <input type="text" value="Priyadarshini Sahu" class="w-full text-sm px-3 py-2 border border-blue-500 ring-2 ring-blue-100 rounded-lg">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-red-600 mb-1">Error State (Clear Guidance)</label>
+              <input type="text" value="+91 12345" class="w-full text-sm px-3 py-2 border border-red-400 rounded-lg bg-red-50/30 text-red-900">
+              <p class="text-[11px] text-red-600 mt-1">Please enter a valid 10-digit Indian mobile number.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Empty & Loading States -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-white p-6 rounded-xl border border-slate-200 text-center space-y-2">
+            <span class="text-3xl">📭</span>
+            <h4 class="font-bold text-sm text-slate-800">No Patients in Queue</h4>
+            <p class="text-xs text-slate-500 max-w-xs mx-auto">There are currently no patients waiting for this cabin. All appointments for this session are complete.</p>
+          </div>
+          <div class="bg-white p-6 rounded-xl border border-slate-200 space-y-3">
+            <div class="h-4 bg-slate-200 rounded animate-pulse w-1/3"></div>
+            <div class="h-3 bg-slate-100 rounded animate-pulse w-full"></div>
+            <div class="h-3 bg-slate-100 rounded animate-pulse w-3/4"></div>
+            <div class="h-8 bg-slate-200 rounded animate-pulse w-1/4 mt-4"></div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ================= MODALS & OVERLAYS ================= -->
+  <!-- Walk-in Registration Modal -->
+  <div id="modal-walkin" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900" data-i18n="modal_walkin_title">Register Walk-in Patient</h3>
+          <p class="text-xs text-slate-500">Auto-assigns next contiguous sequential token.</p>
+        </div>
+        <button onclick="toggleModal('modal-walkin', false)" class="text-slate-400 hover:text-slate-600 font-bold text-xl">&times;</button>
+      </div>
+
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
+          <input type="text" id="walkin-name" placeholder="e.g. Ramesh Chandra Behera" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Mobile Number</label>
+            <input type="text" id="walkin-phone" placeholder="98XXXXXXXX" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Age / Gender</label>
+            <div class="flex gap-2">
+              <input type="number" placeholder="42" class="w-16 px-2 py-2 border border-slate-200 rounded-lg">
+              <select class="flex-1 px-2 py-2 border border-slate-200 rounded-lg">
+                <option>Male</option>
+                <option>Female</option>
+                <option>Other</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Assign Doctor / Specialty</label>
+          <select id="walkin-doc" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+            <option value="CRD">Dr. Subhashree Mohapatra (Cardiology - Cabin 102)</option>
+            <option value="GEN">Dr. Rajesh Tripathy (General Medicine - Cabin 101)</option>
+            <option value="PED">Dr. Ananya Mishra (Pediatrics - Cabin 103)</option>
+          </select>
+        </div>
+        <div class="p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-center justify-between">
+          <div>
+            <span class="text-xs font-bold text-amber-900 block">Emergency / Senior Priority</span>
+            <span class="text-[11px] text-amber-700">Bumps token to top of waiting queue</span>
+          </div>
+          <input type="checkbox" id="walkin-priority" class="w-4 h-4 text-blue-600 rounded">
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-3 pt-3 border-t border-slate-100">
+        <button onclick="toggleModal('modal-walkin', false)" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+        <button onclick="submitWalkin()" class="px-4 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow-sm">Issue Token & Print Slip</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Token Slip Print Preview Modal -->
+  <div id="modal-slip" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-xs w-full p-6 shadow-2xl border border-slate-300 font-mono text-center space-y-3">
+      <div class="border-b-2 border-dashed border-slate-300 pb-3">
+        <h4 class="font-bold text-base text-slate-900">KALINGA HEALTH CLINIC</h4>
+        <p class="text-[10px] text-slate-500">Unit-4, Bhubaneswar, Odisha</p>
+        <p class="text-[10px] text-slate-500">Phone: 0674-2391000</p>
+      </div>
+      <div class="py-2">
+        <p class="text-xs text-slate-500 font-sans">TOKEN NUMBER</p>
+        <p class="text-4xl font-black text-slate-950 my-1" id="slip-token">CRD-010</p>
+        <p class="text-xs font-bold text-blue-700 font-sans" id="slip-room">CABIN 102</p>
+      </div>
+      <div class="border-t border-b border-dashed border-slate-300 py-2 text-left text-[11px] space-y-0.5">
+        <p><span class="text-slate-500">Patient:</span> <span class="font-bold" id="slip-patient">Manoj Dash</span></p>
+        <p><span class="text-slate-500">Doctor:</span> <span class="font-bold" id="slip-doctor">Dr. S. Mohapatra</span></p>
+        <p><span class="text-slate-500">Date/Time:</span> <span id="slip-time">19-Nov-2026 10:38</span></p>
+      </div>
+      <p class="text-[10px] text-slate-400 font-sans">Please watch the TV display in the waiting hall.</p>
+      <button onclick="toggleModal('modal-slip', false)" class="w-full bg-slate-900 text-white text-xs font-sans font-bold py-2 rounded-lg mt-2">Close Slip</button>
+    </div>
+  </div>
+
+  <!-- ================= INLINE SCRIPT ENGINE ================= -->
+  <script>
+    // --- Master Translation Dictionaries (English, Hindi, Odia) ---
+    const i18n = {
+      en: {
+        reception_title: "Front Desk & Queue Reception",
+        btn_register_walkin: "+ Register Walk-in Patient",
+        stat_waiting: "Patients Waiting",
+        stat_active_consult: "In Consultation",
+        stat_completed: "Completed Today",
+        todays_patient_queue: "Today's Patient Queue & Check-in",
+        doctor_cabin_status: "Doctor Cabin Live Status",
+        waiting_queue: "Waiting Queue",
+        triage_vitals: "Triage Vitals (Recorded by Staff)",
+        chief_complaints: "Chief Complaints",
+        clinical_findings: "Clinical Findings & Examination",
+        diagnoses: "Provisional Diagnosis (ICD-10)",
+        rx_builder: "Digital Rx Builder",
+        btn_finalize_rx: "Finalize & Sign Rx",
+        tv_clinic_name: "Kalinga Multi-Specialty Health Centre",
+        tv_live_token_display: "Waiting Hall Live Consultation Display • Floor 1",
+        owner_title: "Executive Administration & Clinic Analytics"
+      },
+      hi: {
+        reception_title: "फ्रंट डेस्क और कतार रिसेप्शन",
+        btn_register_walkin: "+ वॉक-इन मरीज पंजीकृत करें",
+        stat_waiting: "प्रतीक्षारत मरीज",
+        stat_active_consult: "परामर्श जारी है",
+        stat_completed: "आज पूर्ण परामर्श",
+        todays_patient_queue: "आज की मरीज कतार एवं चेक-इन",
+        doctor_cabin_status: "डॉक्टर केबिन स्थिति",
+        waiting_queue: "प्रतीक्षा कतार",
+        triage_vitals: "महत्वपूर्ण शारीरिक संकेत (वाइटल्स)",
+        chief_complaints: "मुख्य शिकायतें और लक्षण",
+        clinical_findings: "शारीरिक परीक्षण एवं टिप्पणियां",
+        diagnoses: "रोग निदान (ICD-10)",
+        rx_builder: "डिजिटल प्रिस्क्रिप्शन बिल्डर",
+        btn_finalize_rx: "प्रिस्क्रिप्शन हस्ताक्षर एवं अंतिम रूप दें",
+        tv_clinic_name: "कलिंगा मल्टी-स्पेशियल्टी स्वास्थ्य केंद्र",
+        tv_live_token_display: "प्रतीक्षा कक्ष लाइव टोकन डिस्प्ले • प्रथम तल",
+        owner_title: "प्रशासनिक एवं क्लिनिक विश्लेषण डैशबोर्ड"
+      },
+      or: {
+        reception_title: "ସ୍ୱାଗତ କକ୍ଷ ଏବଂ ଟୋକନ ଧାଡ଼ି ପରିଚାଳନା",
+        btn_register_walkin: "+ ନୂତନ ରୋଗୀ ପଞ୍ଜୀକରଣ କରନ୍ତୁ",
+        stat_waiting: "ଅପେକ୍ଷାରତ ରୋଗୀ",
+        stat_active_consult: "ଡାକ୍ତରୀ ପରାମର୍ଶ ଚାଲିଛି",
+        stat_completed: "ଆଜି ସମ୍ପୂର୍ଣ୍ଣ ହୋଇଛି",
+        todays_patient_queue: "ଆଜିର ରୋଗୀ ଧାଡ଼ି ଏବଂ ଚେକ୍-ଇନ୍",
+        doctor_cabin_status: "ଡାକ୍ତରଙ୍କ କ୍ୟାବିନ ସ୍ଥିତି",
+        waiting_queue: "ଅପେକ୍ଷାରତ ଧାଡ଼ି",
+        triage_vitals: "ପ୍ରାଥମିକ ସ୍ୱାସ୍ଥ୍ୟ ସୂଚକାଙ୍କ",
+        chief_complaints: "ମୁଖ୍ୟ ଲକ୍ଷଣ ଏବଂ ସମସ୍ୟା",
+        clinical_findings: "ଶାରୀରିକ ପରୀକ୍ଷା ଓ ମନ୍ତବ୍ୟ",
+        diagnoses: "ରୋଗ ନିର୍ଣ୍ଣୟ (ICD-10)",
+        rx_builder: "ଡିଜିଟାଲ ପ୍ରେସକ୍ରିପସନ ପ୍ରସ୍ତୁତି",
+        btn_finalize_rx: "ପ୍ରେସକ୍ରିପସନ ଲକ୍ ଏବଂ ସ୍ୱାକ୍ଷର କରନ୍ତୁ",
+        tv_clinic_name: "କଳିଙ୍ଗ ମଲ୍ଟି-ସ୍ପେଶାଲିଟି ସ୍ୱାସ୍ଥ୍ୟ କେନ୍ଦ୍ର",
+        tv_live_token_display: "ପ୍ରତୀକ୍ଷାଳୟ ଲାଇଭ୍ ଟୋକନ ବୋର୍ଡ • ପ୍ରଥମ ମହଲା",
+        owner_title: "ପ୍ରଶାସନିକ ଏବଂ କ୍ଲିନିକ ବିଶ୍ଳେଷଣ"
+      }
+    };
+
+    let currentLang = 'en';
+
+    function setLanguage(lang) {
+      currentLang = lang;
+      document.querySelectorAll('.lang-btn').forEach(btn => {
+        btn.classList.remove('bg-slate-700', 'text-white', 'font-semibold');
+        btn.classList.add('text-slate-300');
+      });
+      document.getElementById(`lang-${lang}`).classList.add('bg-slate-700', 'text-white', 'font-semibold');
+
+      // Update text in DOM
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (i18n[lang] && i18n[lang][key]) {
+          el.textContent = i18n[lang][key];
+        }
+      });
+    }
+
+    // Role View Switcher
+    function setRole(role) {
+      document.querySelectorAll('.role-btn').forEach(btn => {
+        btn.classList.remove('bg-blue-600', 'text-white', 'shadow-sm');
+        btn.classList.add('text-slate-300');
+      });
+      document.getElementById(`btn-${role}`).classList.add('bg-blue-600', 'text-white', 'shadow-sm');
+
+      document.querySelectorAll('.view-panel').forEach(view => {
+        view.classList.add('hidden');
+        view.classList.remove('flex');
+      });
+      const activeView = document.getElementById(`view-${role}`);
+      if (activeView) {
+        activeView.classList.remove('hidden');
+        activeView.classList.add('flex');
+      }
+
+      // If switching to patient view, default viewport to mobile
+      if (role === 'patient') {
+        setViewport('mobile');
+      } else if (role === 'tv') {
+        setViewport('desktop');
+      }
+    }
+
+    // Viewport Switcher
+    function setViewport(type) {
+      document.querySelectorAll('.vp-btn').forEach(btn => {
+        btn.classList.remove('bg-slate-700', 'text-white');
+        btn.classList.add('text-slate-400');
+      });
+      document.getElementById(`vp-${type}`).classList.add('bg-slate-700', 'text-white');
+
+      const frame = document.getElementById('viewport-frame');
+      if (type === 'mobile') {
+        frame.style.maxWidth = '420px';
+      } else if (type === 'tablet') {
+        frame.style.maxWidth = '860px';
+      } else {
+        frame.style.maxWidth = '1440px';
+      }
+    }
+
+    // Patient Tab Switcher
+    function setPatientTab(tab) {
+      document.getElementById('pt-tab-tracker').classList.remove('border-b-2', 'border-blue-600', 'text-blue-600');
+      document.getElementById('pt-tab-booking').classList.remove('border-b-2', 'border-blue-600', 'text-blue-600');
+      document.getElementById('pt-tab-prescriptions').classList.remove('border-b-2', 'border-blue-600', 'text-blue-600');
+      
+      document.getElementById(`pt-tab-${tab}`).classList.add('border-b-2', 'border-blue-600', 'text-blue-600');
+
+      document.getElementById('patient-content-tracker').classList.add('hidden');
+      document.getElementById('patient-content-booking').classList.add('hidden');
+      document.getElementById('patient-content-prescriptions').classList.add('hidden');
+
+      document.getElementById(`patient-content-${tab}`).classList.remove('hidden');
+    }
+
+    // Modal Toggles
+    function toggleModal(id, show) {
+      const el = document.getElementById(id);
+      if (show) el.classList.remove('hidden');
+      else el.classList.add('hidden');
+    }
+
+    // Interactive Demo Actions
+    function checkInPatient(button, token) {
+      button.innerText = 'Checked In ✓';
+      button.classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
+      button.classList.add('bg-slate-200', 'text-slate-600', 'cursor-default');
+      alert(`Patient with token ${token} checked in! Status updated to WAITING and visible to Doctor Cabin & TV Display.`);
+    }
+
+    function printSlip(token, patient, doctor, room) {
+      document.getElementById('slip-token').innerText = token;
+      document.getElementById('slip-patient').innerText = patient;
+      document.getElementById('slip-doctor').innerText = doctor;
+      document.getElementById('slip-room').innerText = room;
+      toggleModal('modal-slip', true);
+    }
+
+    function submitWalkin() {
+      const name = document.getElementById('walkin-name').value || 'New Patient';
+      toggleModal('modal-walkin', false);
+      printSlip('CRD-010', name, 'Dr. Subhashree Mohapatra', 'Cabin 102');
+    }
+
+    function callNextPatientDoctor() {
+      playHospitalChime();
+      alert('Calling next patient: CRD-008 (Priyadarshini Sahu). WebSocket event broadcast to Waiting TV and Patient Tracker!');
+    }
+
+    function finalizeConsultation() {
+      alert('Consultation finalized! Record locked as immutable (Rule 2.3). Prescription PDF generated with verification QR code.');
+    }
+
+    function simulateLogin(role) {
+      if (role === 'DOCTOR') setRole('doctor');
+      else if (role === 'RECEPTION') setRole('reception');
+      else if (role === 'OWNER') setRole('owner');
+    }
+
+    // --- Web Audio API Hospital Chime Synthesizer ---
+    function playHospitalChime() {
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        const ctx = new AudioContext();
+        
+        // Note 1: 587.33 Hz (D5)
+        const osc1 = ctx.createOscillator();
+        const gain1 = ctx.createGain();
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(587.33, ctx.currentTime);
+        gain1.gain.setValueAtTime(0.3, ctx.currentTime);
+        gain1.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.2);
+        osc1.connect(gain1);
+        gain1.connect(ctx.destination);
+        osc1.start(ctx.currentTime);
+        osc1.stop(ctx.currentTime + 1.2);
+
+        // Note 2: 880.00 Hz (A5) after 400ms
+        const osc2 = ctx.createOscillator();
+        const gain2 = ctx.createGain();
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(880.00, ctx.currentTime + 0.4);
+        gain2.gain.setValueAtTime(0.35, ctx.currentTime + 0.4);
+        gain2.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 2.0);
+        osc2.connect(gain2);
+        gain2.connect(ctx.destination);
+        osc2.start(ctx.currentTime + 0.4);
+        osc2.stop(ctx.currentTime + 2.0);
+      } catch (e) {
+        console.log('Web Audio Chime error:', e);
+      }
+    }
+
+    // Live Clock for TV
+    setInterval(() => {
+      const clock = document.getElementById('tv-clock');
+      if (clock) {
+        const now = new Date();
+        clock.innerText = now.toLocaleTimeString('en-US', { hour12: true });
+      }
+    }, 1000);
+  </script>
+</body>
+</html>
+

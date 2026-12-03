@@ -1,0 +1,75 @@
+version: '3.8'
+
+services:
+  # ================= POSTGRESQL DATABASE =================
+  db:
+    image: postgres:15-alpine
+    container_name: clinicflow-postgres-dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-clinicflow_dev}
+      POSTGRES_USER: ${POSTGRES_USER:-clinicflow_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-clinicflow_secret}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata_dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - clinicflow-network
+
+  # ================= FASTAPI BACKEND =================
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: clinicflow-backend-dev
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: development
+      DEBUG: "true"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-clinicflow_admin}:${POSTGRES_PASSWORD:-clinicflow_secret}@db:5432/${POSTGRES_DB:-clinicflow_dev}
+      SECRET_KEY: ${SECRET_KEY:-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855}
+      CLINIC_NAME: "Kalinga Multi-Specialty Health Centre"
+      CLINIC_TIMEZONE: "Asia/Kolkata"
+      COOKIE_SECURE: "false"
+      COOKIE_SAMESITE: "strict"
+      CORS_ORIGINS: "http://localhost:5173,http://localhost:3000"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+    networks:
+      - clinicflow-network
+
+  # ================= REACT PRODUCTION/DEV PREVIEW =================
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ""
+    container_name: clinicflow-frontend-dev
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "5173:8080"
+    networks:
+      - clinicflow-network
+
+volumes:
+  pgdata_dev:
+    driver: local
+
+networks:
+  clinicflow-network:
+    driver: bridge
+
